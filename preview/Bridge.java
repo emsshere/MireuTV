@@ -1,0 +1,14 @@
+package app.presence;
+class Bridge {
+    static final boolean available=false, ready=false,busy=false;
+    static boolean saved=false;
+    static boolean recover(){return false;}
+    static String note(){return "";}
+    static void close(){}
+    static String account="";
+    static void connect(){}
+    static void disconnect(){} 
+    static void init(android.app.Activity activity){}
+    static void clear(){}
+    static void send(String title,String sub,String image,long start,long end){}
+}

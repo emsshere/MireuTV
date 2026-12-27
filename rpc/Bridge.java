@@ -1,0 +1,163 @@
+package app.presence;
+import android.app.Activity;
+import android.os.*;
+import java.nio.charset.StandardCharsets;
+import com.discord.socialsdk.DiscordSocialSdkInit;
+final class Bridge {
+    static final boolean available=true;
+    private static final Handler handler=new Handler(Looper.getMainLooper());
+    static boolean ready,busy,saved;
+    private static SessionStore store;
+    private static boolean running,storageError;
+    private static int retries;
+    private static native void restore(long app,long expected,byte[] token);
+    private static native byte[] rotated();
+    private static native long savedId();
+    static String account="";
+    private static long deadline;
+    private static native void login(long app);
+    private static native void logout();
+    private static native String identity();
+    private static native void publish(byte[] title,byte[] subtitle,byte[] image,long start,long end);
+    private static native int pump();
+    private static native void remove();
+    private static final Runnable retry=()->startSaved();
+    private static final Runnable callbacks=new Runnable(){
+        public void run(){
+            int status=pump();
+            String who=identity();
+            if("!".equals(who)){
+                disconnect();
+                Listener.result="Account mismatch • sharing stopped";
+                return;
+            }
+            byte[] updated=rotated();
+            if(updated!=null){
+                try{
+                    store.save(savedId(),updated);
+                    saved=true;storageError=false;
+                }catch(Exception e){
+                    storageError=true;
+                }finally{java.util.Arrays.fill(updated,(byte)0);}
+            }
+            long now=SystemClock.elapsedRealtime();
+            if(who==null || who.isEmpty()){
+                if(!account.isEmpty()){
+                    account="";busy=true;
+                    Listener.suspendCard();
+                    Listener.result="Connection lost • reconnecting…";
+                    deadline=now+30000;
+                }
+                if(who==null || now>=deadline){
+                    logout();
+                    if(saved && !storageError && retries<3){
+                        busy=true;
+                        Listener.result="Retrying saved account…";
+                        handler.postDelayed(retry,3000L << (2*retries++));
+                    }else{
+                        busy=false;
+                        Listener.stopSharing();
+                        Listener.result=saved?"Reconnect failed • retry or forget account and sign in again":"Discord authorization failed or expired.";
+                    }
+                    return;
+                }
+            }else if(busy){
+                account=who;busy=false;retries=0;
+                Listener.wake();
+                Listener.result=Listener.enabled?"Reconnected • waiting for playback":"Connected • sharing off";
+            }
+            if(Listener.enabled && status!=0 && !busy){
+                Listener.acknowledge(status==1);
+                Listener.result=status==1?"Discord accepted update":"Discord update failed • retrying…";
+            }
+            handler.postDelayed(this,Listener.enabled || busy?150:500);
+        }
+    };
+    private static long nextRecovery;
+    static boolean recover(){
+        long now=SystemClock.elapsedRealtime();
+        if(!saved || storageError || busy || account.isEmpty() || now<nextRecovery) return false;
+        nextRecovery=now+120000;
+        handler.removeCallbacks(callbacks);
+        Listener.suspendCard();
+        account="";
+        logout();
+        retries=0;
+        startSaved();
+        return true;
+    }
+    static String note(){
+        if(storageError) return " • saved login unavailable";
+        if(!account.isEmpty()) return saved?" • saved":" • this session only";
+        return "";
+    }
+    static void init(Activity activity){
+        try {
+            System.loadLibrary("discord_partner_sdk");
+            System.loadLibrary("presence");
+            DiscordSocialSdkInit.setEngineActivity(activity);
+            ready=true;
+            if(!running){
+                running=true;
+                store=new SessionStore(activity);
+                retries=0;
+                startSaved();
+            }
+        }catch(LinkageError|RuntimeException e){
+            Listener.result="SDK initialization failed • "+e.getClass().getSimpleName();
+        }
+    }
+    private static void startSaved(){
+        SessionStore.Grant grant;
+        try{grant=store.load();}
+        catch(Exception e){
+            saved=true;busy=false;storageError=true;
+            Listener.stopSharing();
+            Listener.result="Cannot unlock saved login • retry or forget account";
+            return;
+        }
+        saved=grant!=null;
+        if(!saved){
+            busy=false;Listener.stopSharing();return;
+        }
+        storageError=false;
+        busy=true;
+        Listener.result="Reconnecting to Discord…";
+        deadline=SystemClock.elapsedRealtime()+45000;
+        try{restore(Listener.id,grant.id,grant.token);}
+        finally{java.util.Arrays.fill(grant.token,(byte)0);}
+        handler.post(callbacks);
+    }
+    static void connect(){
+        if(!ready || busy || !account.isEmpty()) return;
+        running=true;
+        retries=0;
+        if(saved){startSaved();return;}
+        busy=true;
+        Listener.result="Opening Discord authorization...";
+        deadline=SystemClock.elapsedRealtime()+330000;
+        login(Listener.id);
+        handler.post(callbacks);
+    }
+    static void close(){
+        Listener.stopSharing();
+        handler.removeCallbacks(callbacks);
+        handler.removeCallbacks(retry);
+        busy=false;account="";
+        if(ready) logout();
+        running=false;
+    }
+    static void disconnect(){
+        close();
+        running=true;
+        storageError=saved=store!=null && !store.forget();
+        Listener.result=saved?"Unable to forget login • try again":"Signed out • sharing off";
+    }
+    static void send(String title,String subtitle,String image,long start,long end){
+        if(account.isEmpty()) return;
+        Listener.result="Sending update…";
+        publish(title.getBytes(StandardCharsets.UTF_8),subtitle.getBytes(StandardCharsets.UTF_8),
+                image.getBytes(StandardCharsets.UTF_8),start,end);
+    }
+    static void clear(){if(ready) remove();}
+}

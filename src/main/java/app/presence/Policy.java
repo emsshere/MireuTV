@@ -1,0 +1,52 @@
+package app.presence;
+import java.nio.charset.StandardCharsets;
+
+final class Policy {
+    static boolean allowed(String pkg) { return "com.nuvio.app".equals(pkg) || "com.nuvio.tv".equals(pkg); }
+    static String clean(String s) {
+        if (s == null) return "";
+        s = s.replaceAll("\\p{Cntrl}", " ").trim();
+        if (s.matches("(?i).*(://|magnet:|www\\.|/storage/|token=|signature=).*")) return "";
+        StringBuilder out = new StringBuilder();
+        int bytes = 0;
+        for(int i=0; i<s.length();) {
+            int cp = s.codePointAt(i);
+            String c = new String(Character.toChars(cp));
+            bytes += c.getBytes(StandardCharsets.UTF_8).length;
+            if(bytes > 125) break;
+            out.append(c);
+            i += Character.charCount(cp);
+        }
+        return out.toString().trim();
+    }
+    static int[] episode(String text){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile(
+            "(?iu)^(?:[SMT]|Сезон|第) *([0-9]{1,4}) *(?:[EBT]|еп[.]?|季 *第) *([0-9]{1,5})(?![0-9])").matcher(text);
+        if(!m.find()) return null;
+        return new int[]{Integer.parseInt(m.group(1)),Integer.parseInt(m.group(2))};
+    }
+    static String movieBase(String s){
+        return s.trim().replaceFirst("\\s+\\((?:19|20)[0-9]{2}\\)$","").trim();
+    }
+    static String movieYear(String s){
+        s=s.trim();
+        if(s.matches("\\(?(19|20)[0-9]{2}\\)?")) return s.replace("(","").replace(")","");
+        return movieBase(s).equals(s)?"":s.substring(s.length()-5,s.length()-1);
+    }
+    static boolean movie(String name,String sub){
+        return sub.isEmpty() || (episode(sub)==null &&
+            (movieBase(name).equalsIgnoreCase(movieBase(sub)) || sub.matches("\\(?(19|20)[0-9]{2}\\)?")));
+    }
+    static String detail(boolean paused,String subtitle){
+        return paused?clean(subtitle.isEmpty()?"Paused":"Paused • "+subtitle):subtitle;
+    }
+    static long[] times(boolean paused,long nowMs,long position,long duration,float speed){
+        if(paused) return new long[]{0,0};
+        double divisor=1000.0*speed;
+        return new long[]{nowMs/1000-(long)(position/divisor),
+            duration>0?nowMs/1000+(long)Math.ceil(Math.max(0,duration-position)/divisor):0};
+    }
+    static boolean changed(String key, String previous, long start, long last, long now, long sent) {
+        return !key.equals(previous) || Math.abs(start-last)>4 || now-sent>=60000;
+    }
+}

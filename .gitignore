@@ -1,0 +1,12 @@
+*.aar
+*.apk
+*.zip
+*.p12
+*.jks
+*.keystore
+sdk.*
+.env*
+local.properties
+.gradle/
+build/
+.cxx/

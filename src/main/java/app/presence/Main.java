@@ -1,0 +1,535 @@
+package app.presence;
+import android.app.*;
+import android.content.*;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+import java.util.Locale;
+
+public class Main extends Activity {
+    static final int BG=0xff0a0e19,PANEL=0xff151b2b,LINE=0xff293145,WHITE=0xfff4f6ff,
+        SOFT=0xffb3bed4,MINT=0xff86f1d4,LILAC=0xffc1b6ff,ROSE=0xffffb1bd;
+    private static final int POST_REQUEST=54;
+    private boolean resumed,waitingForPermission,startWhenResumed;
+    private String pendingAccount="";
+    Handler h=new Handler(Looper.getMainLooper());
+    LinearLayout root,hero,share,head,accountLink;
+    LinearLayout[] pages=new LinearLayout[3],tabs=new LinearLayout[3];
+    ScrollView[] scrolls=new ScrollView[3];
+    TextView[] captions=new TextView[3];
+    Glyph[] icons=new Glyph[3];
+    TextView title,sub,state,result,access,identity,handle,badge,detail,elapsed,remaining,hint,initial,flags;
+    Button settings,toggle,notificationSettings,login,forget,step;
+    Switch episodes,artwork,motion,browse;
+    Button usage,browseLine;
+    TextView browseInfo;
+    ImageView cover;
+    ProgressBar bar;
+    Glyph logo;
+    Dusk sky;
+    LinearLayout quick;
+    Button[] colors=new Button[3];
+    FrameLayout scene;
+    int page;
+    boolean connected,linked;
+    Bitmap shown;
+    int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
+    GradientDrawable shape(int color,int radius,int border){
+        GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));
+        if(border!=0)g.setStroke(Math.max(1,dp(1)),border);
+        return g;
+    }
+    void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
+    void remote(View v){
+        v.setFocusable(true);
+        StateListDrawable outline=new StateListDrawable();
+        GradientDrawable ring=shape(Color.TRANSPARENT,14,WHITE);
+        ring.setStroke(dp(3),WHITE);
+        outline.addState(new int[]{android.R.attr.state_focused},ring);
+        outline.addState(new int[]{},new ColorDrawable(Color.TRANSPARENT));
+        v.setForeground(outline);
+    }
+    void touch(View v,int color,int r,int border){
+        remote(v);
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3086f1d4),shape(color,r,border),shape(WHITE,r,0)));
+    }
+    LinearLayout box(boolean horizontal){
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        if(horizontal)l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+    void put(LinearLayout l,View v,int w,int height,float weight,int top){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(w>0?dp(w):w,height>0?dp(height):height,weight);
+        lp.topMargin=dp(top);l.addView(v,lp);
+    }
+    void add(LinearLayout l,View v,int top){put(l,v,-1,-2,0,top);}
+    void gap(LinearLayout l,int n){put(l,new Space(this),n,1,0,0);}
+    TextView text(String s,int size,int tint,boolean bold){
+        TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(tint);t.setText(s);
+        if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);t.setIncludeFontPadding(false);
+        t.setLineSpacing(dp(2),1);return t;
+    }
+    TextView label(LinearLayout l,String s,int size,int ink,boolean bold,int top){
+        TextView t=text(s,size,ink,bold);add(l,t,top);return t;
+    }
+    void section(LinearLayout l,String name){
+        TextView t=label(l,name,12,SOFT,true,23);t.setLetterSpacing(.12f);t.setAccessibilityHeading(true);
+    }
+    LinearLayout card(LinearLayout l,int top){
+        LinearLayout v=box(false);v.setBackground(shape(PANEL,22,LINE));pad(v,17,17);add(l,v,top);return v;
+    }
+    Button button(LinearLayout l,String s,int bg,int ink,int top){
+        Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);
+        b.setLetterSpacing(.005f);b.setTypeface(Typeface.DEFAULT_BOLD);b.setTextColor(ink);
+        b.setStateListAnimator(null);touch(b,bg,15,0);pad(b,12,12);b.setMinHeight(dp(52));add(l,b,top);return b;
+    }
+    Glyph glyph(LinearLayout l,int kind,int size,int tint){
+        Glyph g=new Glyph(this,kind,tint);put(l,g,size,size,0,0);return g;
+    }
+    LinearLayout row(LinearLayout l,int kind,String heading,int top){
+        LinearLayout r=box(true);add(l,r,top);glyph(r,kind,21,LILAC);gap(r,12);
+        put(r,text(heading,16,WHITE,true),0,-2,1,0);return r;
+    }
+    Switch option(LinearLayout l,int kind,String name,String desc,boolean selected){
+        LinearLayout r=row(l,kind,name,0);r.setMinimumHeight(dp(48));
+        Switch s=new Switch(this);s.setChecked(selected);s.setContentDescription(name);s.setShowText(false);
+        int[][] states={{android.R.attr.state_checked},{}};
+        s.setThumbTintList(new ColorStateList(states,new int[]{MINT,0xffc5cde0}));
+        s.setTrackTintList(new ColorStateList(states,new int[]{0xff397469,0xff535f78}));
+        s.setMinHeight(dp(48));put(r,s,-2,-2,0,0);
+        remote(r);s.setFocusable(false);r.setOnClickListener(v->{if(s.isEnabled())s.toggle();});
+        label(l,desc,14,SOFT,false,2);return s;
+    }
+    void divider(LinearLayout l){View line=new View(this);line.setBackgroundColor(LINE);put(l,line,-1,1,0,15);}
+    boolean animate(){return motion.isChecked() && android.animation.ValueAnimator.areAnimatorsEnabled();}
+    void enter(View v,int delay,int lift){
+        v.setTranslationY(dp(lift));v.setAlpha(0f);
+        v.animate().translationY(0).alpha(1).setStartDelay(delay).setDuration(320)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+    void select(int which,boolean transition){
+        page=which;
+        for(int i=0;i<3;i++){
+            boolean here=i==page;
+            scrolls[i].animate().cancel();
+            scrolls[i].setAlpha(1);scrolls[i].setTranslationY(0);
+            scrolls[i].setVisibility(here?View.VISIBLE:View.GONE);
+            tabs[i].setSelected(here);
+            touch(tabs[i],here?0xff193236:0,17,0);
+            captions[i].setTextColor(here?MINT:SOFT);icons[i].tint(here?MINT:SOFT);
+        }
+        if(transition)render();
+        if(transition && animate())enter(scrolls[which],0,6);
+    }
+    @Override public void onBackPressed(){if(page!=0){select(0,true);tabs[0].requestFocus();}else super.onBackPressed();}
+    @SuppressWarnings("deprecation")
+    void shell(){
+        root=box(false);root.setBackgroundColor(BG);
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
+        else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        root.setOnApplyWindowInsetsListener((v,in)->{
+            int left=in.getSystemWindowInsetLeft(),right=in.getSystemWindowInsetRight();
+            int extra=Math.max(0,(v.getWidth()-left-right-dp(820))/2);
+            v.setPadding(left+extra,in.getSystemWindowInsetTop(),right+extra,in.getSystemWindowInsetBottom());
+            return in;
+        });
+        root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol)v.requestApplyInsets();});
+        setContentView(root);
+        head=box(true);pad(head,20,15);add(root,head,0);
+        logo=glyph(head,Glyph.MARK,32,MINT);gap(head,8);
+        TextView name=text("Nuvio Presence TV",20,WHITE,true);name.setLetterSpacing(-.035f);put(head,name,0,-2,1,0);
+        badge=text("",12,MINT,true);pad(badge,10,6);put(head,badge,-2,-2,0,0);
+        FrameLayout host=new FrameLayout(this);put(root,host,-1,0,1,0);
+        LinearLayout nav=box(true);pad(nav,12,8);nav.setBackgroundColor(0xff101523);add(root,nav,0);
+        String[] names={"Presence","Customize","Account"};
+        for(int i=0;i<3;i++){
+            final int n=i;
+            scrolls[i]=new ScrollView(this);scrolls[i].setVerticalScrollBarEnabled(false);
+            pages[i]=box(false);pages[i].setPadding(dp(18),dp(5),dp(18),dp(28));
+            scrolls[i].addView(pages[i]);host.addView(scrolls[i]);
+            tabs[i]=box(false);tabs[i].setGravity(Gravity.CENTER);pad(tabs[i],2,8);put(nav,tabs[i],0,-2,1,0);
+            icons[i]=glyph(tabs[i],i+1,23,SOFT);
+            captions[i]=text(names[i],12,SOFT,true);captions[i].setGravity(Gravity.CENTER);add(tabs[i],captions[i],4);
+            tabs[i].setContentDescription(names[i]);tabs[i].setOnClickListener(v->select(n,true));
+        }
+    }
+    void dashboard(){
+        LinearLayout home=pages[0];
+        scene=new FrameLayout(this);scene.setBackground(shape(PANEL,25,0));scene.setClipToOutline(true);
+        add(home,scene,0);
+        sky=new Dusk(this);scene.addView(sky,new FrameLayout.LayoutParams(-1,-1));
+        hero=box(false);pad(hero,18,17);scene.addView(hero,new FrameLayout.LayoutParams(-1,-2));
+        state=text("",12,WHITE,true);state.setBackground(shape(0x990c1022,18,0));pad(state,11,7);put(hero,state,-2,-2,0,0);
+        LinearLayout media=box(true);add(hero,media,84);
+        cover=new ImageView(this);cover.setBackground(shape(PANEL,10,0));cover.setClipToOutline(true);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);put(media,cover,58,76,0,0);
+        LinearLayout meta=box(false);put(media,meta,0,-2,1,0);
+        title=label(meta,"",23,WHITE,true,0);title.setLetterSpacing(-.025f);title.setShadowLayer(dp(4),0,1,0xaa000000);
+        sub=label(meta,"",14,0xffd5daf0,false,5);
+        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);bar.setProgressTintList(ColorStateList.valueOf(MINT));bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff465068));put(hero,bar,-1,8,0,14);
+        LinearLayout times=box(true);add(hero,times,4);
+        elapsed=text("",12,WHITE,true);remaining=text("",12,SOFT,false);
+        put(times,elapsed,0,-2,1,0);put(times,remaining,-2,-2,0,0);
+        share=card(home,15);
+        row(share,Glyph.SIGNAL,"Discord sharing",0);
+        result=label(share,"",14,SOFT,false,8);
+        step=button(share,"",LILAC,BG,14);
+        step.setOnClickListener(v->{if(Listener.active==null)settings.performClick();else if(Bridge.account.isEmpty())login.performClick();});
+        toggle=button(share,"Share on Discord",MINT,BG,14);
+        notificationSettings=button(share,"Sharing notification off • Open settings",0xff273449,MINT,10);
+        notificationSettings.setVisibility(View.GONE);
+        accountLink=box(true);add(home,accountLink,14);pad(accountLink,15,14);
+        touch(accountLink,PANEL,20,LINE);initial=text("",17,LILAC,true);
+        initial.setGravity(Gravity.CENTER);initial.setBackground(shape(0xff312e51,22,0));put(accountLink,initial,42,42,0,0);
+        gap(accountLink,12);LinearLayout who=box(false);put(accountLink,who,0,-2,1,0);
+        handle=label(who,"",15,WHITE,true,0);detail=label(who,"",13,SOFT,false,4);
+        glyph(accountLink,Glyph.NEXT,19,SOFT);accountLink.setOnClickListener(v->select(2,true));
+        quick=box(true);add(home,quick,9);pad(quick,15,14);touch(quick,PANEL,20,LINE);
+        glyph(quick,Glyph.MIX,22,MINT);gap(quick,12);flags=text("",14,WHITE,true);put(quick,flags,0,-2,1,0);
+        glyph(quick,Glyph.NEXT,19,SOFT);quick.setOnClickListener(v->select(1,true));
+        if(!Bridge.available){quick.setVisibility(View.GONE);accountLink.setVisibility(View.GONE);}
+    }
+    void chooseSky(int choice){
+        sky.palette(choice);
+        for(int i=0;i<3;i++){
+            boolean active=choice==i;
+            colors[i].setSelected(active);
+            colors[i].setTextColor(active?BG:WHITE);
+            touch(colors[i],active?new int[]{LILAC,MINT,0xffffbb9e}[i]:0xff20293d,13,0);
+        }
+    }
+    void browseSettings(){
+        if(browse==null)return;
+        boolean on=browse.isChecked();
+        boolean allowed=on && Browsing.granted(this);
+        usage.setVisibility(on?View.VISIBLE:View.GONE);
+        browseLine.setVisibility(on?View.VISIBLE:View.GONE);
+        browseInfo.setVisibility(on?View.VISIBLE:View.GONE);
+        if(!on)return;
+        usage.setText(allowed?"Manage usage access":"Allow usage access");
+        browseLine.setText(Browsing.LINES[Browsing.line(this)]+"  ▾");
+        browseInfo.setText((allowed?"Usage access granted. ":"Select Nuvio Presence in Android’s Usage access settings. ")+
+            "This permission can reveal app usage across your TV. While sharing, the app checks Nuvio’s foreground status and interaction times. Android can miss or delay interactions. App history stays on your device.");
+    }
+    void browseOptions(LinearLayout options){
+        divider(options);
+        browse=option(options,Glyph.SIGNAL,"Browsing status",
+            "Keep Browsing Nuvio visible until playback starts. Show AFK after 30 seconds without detected activity.",Browsing.enabled(this));
+        browseInfo=label(options,"",13,SOFT,false,10);
+        usage=button(options,"Allow usage access",0xff273449,MINT,12);
+        browseLine=button(options,"",0xff302b49,LILAC,9);
+        browse.setOnCheckedChangeListener((v,on)->{
+            Browsing.enable(this,on);browseSettings();Listener.wake();
+        });
+        usage.setOnClickListener(v->{
+            try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}
+            catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_SETTINGS));}
+        });
+        browseLine.setOnClickListener(v->new AlertDialog.Builder(this)
+            .setTitle("Browsing message")
+            .setSingleChoiceItems(Browsing.LINES,Browsing.line(this),(d,i)->{
+                Browsing.choose(this,i);browseSettings();Listener.wake();d.dismiss();
+            }).setNegativeButton("Cancel",null).show());
+        browseSettings();
+    }
+    void preferences(){
+        LinearLayout l=pages[1];
+        label(l,"Customize",28,WHITE,true,4);
+        hint=label(l,"",15,SOFT,false,6);
+        if(Bridge.available)section(l,"DISCORD ACTIVITY");
+        LinearLayout options=card(l,10);
+        episodes=option(options,Glyph.TEXT,"Episode subtitle","Include the season, number and episode title when available.",Listener.episodes);
+        divider(options);
+        artwork=option(options,Glyph.IMAGE,"Cover artwork","Find an episode still or poster for Discord.",Listener.artwork);
+        label(options,"Cinemeta gets movie titles. TVmaze gets show names and episode numbers even with subtitles off. Discord receives a public image link.",13,SOFT,false,10);
+        TextView sources=label(options,"https://www.tvmaze.com (CC BY-SA)\nCinemeta / MetaHub",13,MINT,false,10);
+        sources.setLinkTextColor(MINT);android.text.util.Linkify.addLinks(sources,android.text.util.Linkify.WEB_URLS);
+        if(Bridge.available)browseOptions(options);
+        section(l,"APP");
+        LinearLayout app=card(l,10);
+        label(app,"Dashboard sky",16,WHITE,true,1);
+        LinearLayout shades=box(true);add(app,shades,12);
+        String[] skies={"Dusk","Aurora","Ember"};
+        for(int i=0;i<3;i++){
+            final int pick=i;
+            if(i!=0)gap(shades,8);
+            Button b=new Button(this);b.setText(skies[i]);b.setAllCaps(false);b.setTextSize(13);
+            b.setLetterSpacing(0);b.setStateListAnimator(null);pad(b,2,6);b.setMinHeight(dp(48));
+            b.setOnClickListener(v->{
+                getPreferences(MODE_PRIVATE).edit().putInt("sky",pick).apply();chooseSky(pick);
+            });
+            put(shades,b,0,-2,1,0);colors[i]=b;
+        }
+        chooseSky(getPreferences(MODE_PRIVATE).getInt("sky",0));
+        divider(app);
+        motion=option(app,Glyph.SPARK,"Animations","Play the opening animation and page transitions.",getPreferences(MODE_PRIVATE).getBoolean("motion",true));
+        motion.setOnCheckedChangeListener((v,on)->getPreferences(MODE_PRIVATE).edit().putBoolean("motion",on).apply());
+        divider(app);
+        LinearLayout notices=row(app,Glyph.BELL,"Notification settings",6);
+        notices.setMinimumHeight(dp(48));glyph(notices,Glyph.NEXT,18,SOFT);
+        remote(notices);notices.setOnClickListener(v->notificationSettings.performClick());
+        if(!Bridge.available){options.setVisibility(View.GONE);notices.setVisibility(View.GONE);}
+    }
+
+    private boolean setupRunning;
+    private static final String ACCESS_COMMAND="adb shell cmd notification allow_listener app.presence.tv/app.presence.Listener";
+    private boolean playbackGranted(){
+        try{return getSystemService(NotificationManager.class)
+            .isNotificationListenerAccessGranted(new ComponentName(this,Listener.class));}
+        catch(RuntimeException e){return Listener.active!=null;}
+    }
+    private void reconnectPlayback(){
+        if(Listener.active==null && playbackGranted()){
+            try{android.service.notification.NotificationListenerService.requestRebind(
+                new ComponentName(this,Listener.class));}catch(RuntimeException ignored){}
+        }
+        render();
+    }
+    private void shieldSetup(){
+        if(setupRunning)return;
+        if(playbackGranted() || Listener.active!=null){
+            reconnectPlayback();
+            Toast.makeText(this,Listener.active==null?"Access granted. Reconnecting…":"Playback ready",Toast.LENGTH_LONG).show();
+            return;
+        }
+        // Shield firmware can route generic Settings to its home page.
+        if(!Build.MODEL.toUpperCase(Locale.ROOT).contains("SHIELD")){
+            try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));return;}
+            catch(ActivityNotFoundException | SecurityException ignored){}
+        }
+        new AlertDialog.Builder(this).setTitle("Enable playback access on this TV")
+            .setMessage("Turn on Network debugging in Developer options first. Android will ask you to approve a powerful debugging connection. Approve once only. This app uses it locally to enable notification access for Nuvio playback. Notification access covers all apps. Turn debugging off after setup.")
+            .setNegativeButton("Cancel",null)
+            .setNeutralButton("Manual",(d,w)->manualAccess("Run this from your connected phone."))
+            .setPositiveButton("Enable now",(d,w)->startShieldGrant()).show();
+    }
+    private void manualAccess(String reason){
+        new AlertDialog.Builder(this).setTitle("Playback setup")
+            .setMessage(reason+"\n\n"+ACCESS_COMMAND)
+            .setPositiveButton("Check again",(d,w)->reconnectPlayback()).setNegativeButton("Close",null).show();
+    }
+    private AlertDialog setupProgress;
+    private void startShieldGrant(){
+        if(setupRunning || playbackGranted()){reconnectPlayback();return;}
+        setupRunning=true;
+        setupProgress=new AlertDialog.Builder(this).setTitle("Enabling playback access")
+            .setMessage("Connecting to this TV…").setCancelable(false).show();
+        new Thread(()->{
+            String reason="Permission still missing. Check Network debugging.";
+            try{
+                LocalAdb.grant(message->runOnUiThread(()->{
+                    if(setupProgress!=null && setupProgress.isShowing())setupProgress.setMessage(message);
+                }));
+                for(int i=0;i<20 && !playbackGranted();i++)Thread.sleep(250);
+            }catch(Exception e){reason="Local setup failed ("+e.getClass().getSimpleName()+"). Check Network debugging and approval.";}
+            final String failure=reason;
+            runOnUiThread(()->{
+                setupRunning=false;
+                if(isDestroyed() || isFinishing())return;
+                if(setupProgress!=null)setupProgress.dismiss();
+                setupProgress=null;
+                if(playbackGranted()){
+                    reconnectPlayback();
+                    new AlertDialog.Builder(this).setTitle("Playback access granted")
+                        .setMessage("Turn off Network debugging. Choose Share on Discord when playback is ready.")
+                        .setPositiveButton("Done",null).show();
+                }else manualAccess(failure);
+            });
+        },"ShieldSetup").start();
+    }
+    void account(){
+        LinearLayout l=pages[2];
+        label(l,"Account",28,WHITE,true,4);
+        if(Bridge.available)section(l,"DISCORD");
+        LinearLayout c=card(l,10);
+        identity=label(c,"",16,WHITE,true,0);identity.setTextIsSelectable(false);
+        label(c,"Choose Link to open Discord authorization. Approve access and verify the linked account before sharing.",14,SOFT,false,10);
+        login=button(c,"Link Discord",LILAC,BG,14);
+        forget=button(c,"Disconnect and forget account",0xff382333,ROSE,14);
+        section(l,"PLAYBACK ACCESS");
+        LinearLayout a=card(l,10);
+        access=label(a,"",16,WHITE,true,0);
+        label(a,"Android grants broad notification access. Nuvio Presence checks media sessions for com.nuvio.tv and com.nuvio.app only and ignores notification text.",14,SOFT,false,9);
+        settings=button(a,"Manage notification access",0xff273449,MINT,14);
+        LinearLayout privacy=card(l,14);row(privacy,Glyph.LOCK,"Sharing privacy",0);
+        label(privacy,"Sharing sends titles and playback times, including paused titles. It stays on after you swipe the app away. Stop in Presence or from the notification. A fresh process starts with sharing off.",14,SOFT,false,9);
+        label(l,"Nuvio Presence TV   /   Beta 5",13,SOFT,false,22).setGravity(Gravity.CENTER);
+        if(!Bridge.available){c.setVisibility(View.GONE);privacy.setVisibility(View.GONE);}
+    }
+    String clock(long ms){
+        long s=ms/1000;
+        return s<3600?String.format(Locale.ROOT,"%d:%02d",s/60,s%60):String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60);
+    }
+    void render(){
+        boolean live=Listener.enabled,playing=!Listener.title.isEmpty();
+        linked=!Bridge.account.isEmpty();connected=Listener.active!=null;
+        String username=Bridge.account.split(" \\(",2)[0];
+        boolean ready=connected && linked;
+        String flag=live?"Sharing":"Private";
+        if(!Bridge.available)flag="Local";
+        if(!("●  "+flag).contentEquals(badge.getText())){
+            badge.setText("●  "+flag);badge.setTextColor(live?MINT:SOFT);
+            badge.setBackground(shape(live?0xff153d37:0xff202739,20,0));
+            toggle.setText(live?"Stop sharing":"Share on Discord");
+            touch(toggle,live?0xff342333:MINT,15,0);toggle.setTextColor(live?ROSE:BG);
+        }
+        boolean away="AFK".equals(Listener.status);
+        boolean browsing=live && ("Browsing".equals(Listener.status) || away) && !playing;
+        title.setText(playing?Listener.title:browsing?"Browsing Nuvio":"Nothing playing");
+        sub.setText(playing?Listener.subtitle:browsing?(away?"AFK":Browsing.LINES[Browsing.line(this)]):connected?"Play something in Nuvio to see it here.":"Connect playback to see your titles here.");
+        sub.setVisibility(playing && Listener.subtitle.isEmpty()?View.GONE:View.VISIBLE);
+        state.setText(playing || browsing?Listener.status:"Local preview");
+        if(shown!=Listener.art){
+            shown=Listener.art;cover.setImageBitmap(shown);
+        }
+        cover.setVisibility(shown==null?View.GONE:View.VISIBLE);
+        title.setPadding(shown==null?0:dp(12),0,0,0);sub.setPadding(shown==null?0:dp(12),0,0,0);
+        long total=Listener.duration, pos=Listener.position;
+        bar.setProgress(total>0?(int)(pos*1000/total):0);
+        elapsed.setText(clock(pos));remaining.setText(total>0?"−"+clock(Math.max(0,total-pos)):"–:––");
+        String message=Listener.result;
+        if(!live && !connected)message="Android grants broad notification access. This app checks only Nuvio playback and ignores notification text.";
+        else if(!live && !linked && !Bridge.busy && message.startsWith("Private"))message="Select Link to authorize your Discord account.";
+        else if(!live && ready && (message.startsWith("Private") || message.startsWith("Connected")))
+            message="Share titles and playback times, even while paused. Sharing stays on after you swipe the app away.";
+        if(!Bridge.available)message=connected?"Local preview only. Discord is disabled.":message;
+        if(live && !playing && browse!=null && browse.isChecked() && !Browsing.granted(this))
+            message+="\nBrowsing needs usage access in Customize.";
+        result.setText(message+(Artwork.status.isEmpty()?"":"\n"+Artwork.status));
+        step.setVisibility(!live && !ready && (!connected || Bridge.available)?View.VISIBLE:View.GONE);
+        step.setText(!connected?"Set up playback access":Bridge.busy?"Cancel connection":Bridge.saved?"Reconnect Discord":"Link Discord");
+        step.setEnabled(!connected || Bridge.ready);
+        toggle.setVisibility(Bridge.available && (live || ready)?View.VISIBLE:View.GONE);
+        toggle.setEnabled(live || (ready && !waitingForPermission));
+        toggle.setAlpha(toggle.isEnabled()?1f:.5f);
+        boolean granted=playbackGranted();
+        access.setText(connected?"Playback ready":granted?"Access granted • waiting for listener":"Playback access needed");
+        access.setTextColor(connected?MINT:granted?LILAC:ROSE);
+        settings.setText(connected?"Check playback access":granted?"Reconnect listener":"Enable playback access");
+        if(!connected)step.setText(granted?"Reconnect listener":"Enable playback access");
+        badge.setContentDescription(live?"Discord sharing enabled":"Discord sharing off");
+        handle.setText(linked?username:"Discord account");
+        detail.setText(linked?"Connected"+Bridge.note():Bridge.busy?"Connecting…":"Not connected");
+        String nick=username.replaceFirst("^@","");
+        initial.setText(nick.isEmpty()?"D":nick.substring(0,nick.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT));
+        identity.setText((linked?Bridge.account:Bridge.busy?"Waiting for Discord…":Bridge.saved?"Saved account • disconnected":"No account connected")+Bridge.note());
+        forget.setVisibility(Bridge.saved || linked?View.VISIBLE:View.GONE);
+        login.setVisibility(linked?View.GONE:View.VISIBLE);
+        login.setText(Bridge.busy?"Cancel":Bridge.saved?"Reconnect":"Link Discord");
+        login.setEnabled(Bridge.ready);
+        artwork.setEnabled(!live);episodes.setEnabled(!live);
+        hint.setText(!Bridge.available?"Local preview settings":live?"Stop sharing to edit artwork and subtitles.":"Choose what appears alongside your title.");
+        flags.setText("Subtitles "+(episodes.isChecked()?"on":"off")+"   ·   Artwork "+(artwork.isChecked()?"on":"off"));
+    }
+    final Runnable refresh=new Runnable(){public void run(){render();h.postDelayed(this,750);}};
+    public void onCreate(Bundle b){
+        super.onCreate(b);
+        shell();dashboard();preferences();account();
+        settings.setOnClickListener(v->shieldSetup());
+        if(Bridge.available){
+            login.setOnClickListener(v->{
+                if(Bridge.busy) Bridge.close();
+                else Bridge.connect();
+            });
+            forget.setOnClickListener(v->new AlertDialog.Builder(this)
+                .setTitle("Forget Discord account?")
+                .setMessage("Stops sharing and removes the saved sign-in from this TV.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Forget",(dialog,which)->Bridge.disconnect()).show());
+            Bridge.init(this);
+            notificationSettings.setOnClickListener(v->{
+                try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
+                catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_SETTINGS));}
+            });
+            if(b!=null){
+                artwork.setChecked(b.getBoolean("art",Listener.artwork));
+                episodes.setChecked(b.getBoolean("episodes",Listener.episodes));
+            }
+            if(b!=null && b.containsKey("pendingAccount")){
+                pendingAccount=b.getString("pendingAccount","");
+                waitingForPermission=b.getBoolean("waiting");
+                startWhenResumed=!waitingForPermission;
+            }
+            toggle.setOnClickListener(v->{
+                if(Listener.enabled){Listener.stopSharing();render();return;}
+                if(Listener.active==null){Listener.result="Enable notification access first";return;}
+                if(Bridge.account.isEmpty()) return;
+                if(waitingForPermission || startWhenResumed) return;
+                pendingAccount=Bridge.account;
+                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0
+                    && !getPreferences(MODE_PRIVATE).getBoolean("asked",false)){
+                    waitingForPermission=true;
+                    toggle.setEnabled(false);
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},POST_REQUEST);
+                    return;
+                }
+                startWhenResumed=true;
+                startIfReady();
+            });
+        }
+        select(b==null?0:b.getInt("page",0),false);
+        tabs[page].requestFocus();
+        if(b==null && animate()){
+            logo.setScaleX(.35f);logo.setScaleY(.35f);logo.setRotation(-28);
+            logo.animate().scaleX(1).scaleY(1).rotation(0).setDuration(520)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.25f)).start();
+            enter(scene,40,16);enter(share,100,14);enter(accountLink,155,12);
+            enter(quick,195,10);sky.launch();
+        }
+    }
+    private void updateNotice(){
+        if(Bridge.available && notificationSettings!=null){
+            boolean show=Sharing.notificationBlocked(this) && (Listener.enabled ||
+                getPreferences(MODE_PRIVATE).getBoolean("asked",false) || Build.VERSION.SDK_INT<33);
+            notificationSettings.setVisibility(show?View.VISIBLE:View.GONE);
+        }
+    }
+    protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putInt("page",page);out.putBoolean("art",artwork.isChecked());out.putBoolean("episodes",episodes.isChecked());
+        if(waitingForPermission || startWhenResumed){
+            out.putString("pendingAccount",pendingAccount);
+            out.putBoolean("waiting",waitingForPermission);
+        }
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if(code!=POST_REQUEST || !waitingForPermission) return;
+        waitingForPermission=false;
+        if(grants.length==0){
+            pendingAccount="";
+            Listener.result="Notification prompt cancelled • tap Share to try again";
+            return;
+        }
+        getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply();
+        startWhenResumed=true;
+        startIfReady();
+    }
+    private void startIfReady(){
+        if(!resumed || !startWhenResumed || isFinishing()) return;
+        startWhenResumed=false;
+        String requested=pendingAccount;
+        pendingAccount="";
+        if(Listener.enabled) return;
+        if(Listener.active==null || requested.isEmpty() || !requested.equals(Bridge.account)){
+            Listener.result="Check playback access and Discord account, then tap Share again";
+            return;
+        }
+        if(!Sharing.begin(this)) return;
+        Listener.artwork=artwork.isChecked();Listener.episodes=episodes.isChecked();Listener.enabled=true;
+        Listener.result="Sharing enabled • waiting for playback";
+        updateNotice();
+        Listener.active.check();render();
+    }
+    protected void onResume(){super.onResume();resumed=true;startIfReady();updateNotice();browseSettings();refresh.run();}
+    protected void onPause(){resumed=false;h.removeCallbacks(refresh);super.onPause();}
+    protected void onDestroy(){if(setupProgress!=null){setupProgress.dismiss();setupProgress=null;}if(isFinishing() && !Listener.enabled)Bridge.close();super.onDestroy();}
+}

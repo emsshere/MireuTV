@@ -1,0 +1,260 @@
+package app.presence;
+
+import android.content.ComponentName;
+import android.media.MediaMetadata;
+import android.media.session.*;
+import android.os.*;
+import android.service.notification.NotificationListenerService;
+
+public class Listener extends NotificationListenerService {
+    static Listener active;
+    static String title="", subtitle="", status="Waiting for notification access", result="Private • sharing off";
+    static long position, duration;
+    static final long id=1586730535936589877L;
+    static boolean enabled, episodes=false, artwork=false;
+    static android.graphics.Bitmap art;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private boolean published,browseCard;
+    private final Browsing browsing=new Browsing();
+    private boolean canBrowse;
+    private long idleAt=-1;
+    private MediaSession.Token lastSession;
+    private final Delivery delivery=new Delivery();
+    private MediaController watching;
+    private long transientSince=-1;
+    private static final Handler lifecycle=new Handler(Looper.getMainLooper());
+    private static final Runnable expire=()->{
+        if(active==null && enabled){stopSharing();result="Playback access lost • reopen the app";}
+    };
+    private final Runnable tick=new Runnable(){
+        public void run(){
+            if(active!=Listener.this) return;
+            check();
+            main.postDelayed(this,enabled?(browseCard?1000:2000):4000);
+        }
+    };
+    private boolean queued;
+    private final Runnable event=()->{queued=false;if(active==this) check();};
+    private final Runnable due=()->{if(active==this && enabled) check();};
+    static void wake(){
+        Listener l=active;
+        if(l!=null && !l.queued){l.queued=true;l.main.postDelayed(l.event,60);}
+    }
+    private final MediaSessionManager.OnActiveSessionsChangedListener sessions=list->wake();
+    private final MediaController.Callback changes=new MediaController.Callback(){
+        public void onPlaybackStateChanged(PlaybackState p){wake();}
+        public void onMetadataChanged(MediaMetadata m){wake();}
+        public void onSessionDestroyed(){watch(null);wake();}
+    };
+    private void watch(MediaController next){
+        if(watching!=null && next!=null && watching.getSessionToken().equals(next.getSessionToken())) return;
+        if(watching!=null){
+            try{watching.unregisterCallback(changes);}catch(RuntimeException ignored){}
+            watching=null;
+        }
+        if(next!=null){
+            try{next.registerCallback(changes,main);watching=next;}catch(RuntimeException ignored){}
+        }
+    }
+    public void onListenerConnected(){
+        lifecycle.removeCallbacks(expire);
+        active=this;
+        try{
+            MediaSessionManager m=getSystemService(MediaSessionManager.class);
+            m.removeOnActiveSessionsChangedListener(sessions);
+            m.addOnActiveSessionsChangedListener(sessions,new ComponentName(this,Listener.class),main);
+        }catch(RuntimeException ignored){} // The periodic check still covers missed callbacks.
+        main.removeCallbacks(tick);
+        tick.run();
+    }
+    public void onListenerDisconnected(){ close(); }
+    public void onDestroy(){ close(); super.onDestroy(); }
+    private void close(){
+        main.removeCallbacksAndMessages(null);queued=false;
+        watch(null);
+        try{getSystemService(MediaSessionManager.class).removeOnActiveSessionsChangedListener(sessions);}
+        catch(RuntimeException ignored){}
+        if(active!=this) return;
+        browsing.reset();
+        active=null;
+        reset("Playback listener disconnected");
+        ComponentName name=new ComponentName(this,Listener.class);
+        try{
+            if(getSystemService(android.app.NotificationManager.class).isNotificationListenerAccessGranted(name)){
+                if(enabled){
+                    lifecycle.postDelayed(expire,20000);
+                    result="Restoring playback access…";
+                }
+                requestRebind(name);
+                return;
+            }
+        }catch(RuntimeException ignored){}
+        stopSharing();
+    }
+    static void suspendCard(){
+        if(active!=null){active.browsing.reset();active.clearCard();}
+    }
+    static void acknowledge(boolean ok){
+        if(active!=null){
+            active.delivery.acknowledge(ok,SystemClock.elapsedRealtime());
+            if(!ok) wake();
+        }
+    }
+    static void stopSharing() {
+        enabled=false;
+        lifecycle.removeCallbacks(expire);
+        if(active!=null){active.browsing.reset();active.clearCard();}
+        Sharing.end();
+        Artwork.forget();
+        result="Private • sharing off";
+    }
+    private void clearCard(){
+        main.removeCallbacks(due);
+        transientSince=-1;
+        Artwork.reset();
+        if(published) Bridge.clear();
+        published=browseCard=false;lastSession=null;idleAt=-1;
+        browsing.state.playback();
+        delivery.clear();
+        if(enabled && !Bridge.account.isEmpty()) result="Sharing enabled • waiting for playback";
+    }
+    private void waiting(String message){
+        status=message;
+        long now=SystemClock.elapsedRealtime();
+        if(transientSince<0) transientSince=now;
+        if(now-transientSince>=4000) reset(message);
+    }
+    private void reset(String message) {
+        title=subtitle="";
+        art=null;
+        position=duration=0;
+        status=message;
+        clearCard();
+    }
+    private static String field(MediaMetadata m,String field,String fallback) {
+        String s=m.getString(field);
+        return Policy.clean(s==null || s.trim().isEmpty()?m.getString(fallback):s);
+    }
+    private void idle(String reason){
+        title=subtitle="";
+        art=null;position=duration=0;status=reason;transientSince=-1;
+        if(!canBrowse || !enabled || Bridge.account.isEmpty()){
+            clearCard();return;
+        }
+        long now=SystemClock.elapsedRealtime();
+        if(idleAt<0)idleAt=now;
+        long start=browsing.state.since(canBrowse,true,System.currentTimeMillis()/1000,now);
+        if(start==0){clearCard();return;}
+        if(!published && now-idleAt<900){
+            main.removeCallbacks(due);
+            main.postDelayed(due,900-(now-idleAt));return;
+        }
+        if(!browseCard){
+            Artwork.reset();delivery.clear();lastSession=null;browseCard=true;
+        }
+        boolean away=browsing.state.afk(now);
+        status=away?"AFK":"Browsing";
+        String line=away?"AFK":Browsing.LINES[Browsing.line(this)];
+        dispatch("browse/"+line,"Browsing Nuvio",line,Browsing.ICON,start,0,now);
+        long threshold=browsing.state.untilAfk(now);
+        if(threshold>0 && threshold<1000)main.postDelayed(due,threshold);
+    }
+    private void dispatch(String key,String name,String detail,String image,long start,long end,long now){
+        main.removeCallbacks(due);
+        long wait=delivery.delay(key,start,now);
+        if(delivery.stalled() && Bridge.recover()) return;
+        if(wait>0){
+            if(wait>1500) result="Update queued • retrying shortly";
+            main.postDelayed(due,wait);
+        }else if(wait==0){
+            Bridge.send(name,detail,image,start,end);
+            delivery.record(key,start,now);published=true;
+        }
+    }
+    void check(){
+        try{
+            canBrowse=false;
+            if(enabled && !Bridge.account.isEmpty()){
+                try{canBrowse=browsing.poll(this);}catch(RuntimeException ignored){browsing.reset();}
+            }
+            MediaSessionManager manager=getSystemService(MediaSessionManager.class);
+            MediaController chosen=null;
+            for(MediaController c:manager.getActiveSessions(new ComponentName(this,Listener.class))){
+                if(!Policy.allowed(c.getPackageName())) continue;
+                if(chosen==null) chosen=c;
+                PlaybackState p=c.getPlaybackState();
+                if(p!=null && p.getState()==PlaybackState.STATE_PAUSED) chosen=c;
+                if(p!=null && p.getState()==PlaybackState.STATE_PLAYING){chosen=c;break;}
+            }
+            watch(chosen);
+            if(chosen==null){idle("No active Nuvio session");return;}
+            MediaMetadata m=chosen.getMetadata();
+            PlaybackState p=chosen.getPlaybackState();
+            if(p==null || p.getState()==PlaybackState.STATE_NONE || p.getState()==PlaybackState.STATE_STOPPED ||
+                p.getState()==PlaybackState.STATE_ERROR){idle("Stopped");return;}
+            // Navigation can create and destroy empty media sessions.
+            // Only a valid playing/paused title can replace an active browsing card.
+            boolean playable=p.getState()==PlaybackState.STATE_PLAYING || p.getState()==PlaybackState.STATE_PAUSED;
+            if((browseCard || (canBrowse && !published)) && (!playable || m==null ||
+                    field(m,MediaMetadata.METADATA_KEY_DISPLAY_TITLE,MediaMetadata.METADATA_KEY_TITLE).isEmpty())){
+                idle("Waiting for player metadata");return;
+            }
+            if(browseCard){
+                // Replace in one SDK update rather than clearing between cards.
+                browseCard=false;
+                lastSession=null;
+                delivery.clear();
+            }
+            idleAt=-1;browsing.state.playback();
+            if(m==null){waiting("Waiting for player metadata");return;}
+            title=field(m,MediaMetadata.METADATA_KEY_DISPLAY_TITLE,MediaMetadata.METADATA_KEY_TITLE);
+            subtitle=field(m,MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,MediaMetadata.METADATA_KEY_ARTIST);
+            art=m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if(art==null) art=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if(art==null) art=m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+            duration=Math.max(0,m.getLong(MediaMetadata.METADATA_KEY_DURATION));
+            position=Math.max(0,p.getPosition());
+            if(title.isEmpty()){reset("Title missing or filtered for privacy");return;}
+            boolean paused=p.getState()==PlaybackState.STATE_PAUSED;
+            if(!paused && p.getState()!=PlaybackState.STATE_PLAYING){
+                if(p.getState()==PlaybackState.STATE_BUFFERING || p.getState()==PlaybackState.STATE_CONNECTING){
+                    waiting("Buffering");return;
+                }
+                status="Stopped";
+                clearCard();return;
+            }
+            transientSince=-1;
+            status=paused?"Paused":"Playing";
+            long now=SystemClock.elapsedRealtime();
+            float speed=p.getPlaybackSpeed();
+            if(!(speed>=0.1f && speed<=8)) speed=1;
+            if(!paused && p.getLastPositionUpdateTime()>0 && p.getPosition()>=0)
+                position+=(long)(Math.max(0,now-p.getLastPositionUpdateTime())*speed);
+            if(duration>0) position=Math.min(position,duration);
+            if(!enabled || Bridge.account.isEmpty()) return;
+            boolean film=Policy.movie(title,subtitle);
+            String year="";
+            if(film){
+                String base=Policy.movieBase(title);
+                if(!base.equals(title)) year=Policy.movieYear(title);
+                if(year.isEmpty() && !subtitle.equalsIgnoreCase(base)) year=Policy.movieYear(subtitle);
+                long y=m.getLong(MediaMetadata.METADATA_KEY_YEAR);
+                if(year.isEmpty() && y>=1900 && y<=2099) year=Long.toString(y);
+                title=base;
+                subtitle="";
+            }
+            String search=year.isEmpty()?title:title+" ("+year+")";
+            String image=artwork?Artwork.get(search,subtitle):"";
+            if(film) subtitle=year.isEmpty() && artwork?Artwork.year:year;
+            String detail=Policy.detail(paused,(film || episodes)?subtitle:"");
+            long[] times=Policy.times(paused,System.currentTimeMillis(),position,duration,speed);
+            long start=times[0],end=times[1];
+            String key=status+"\n"+title+"\n"+detail+"\n"+image+"\n"+duration+"@"+speed;
+            if(!chosen.getSessionToken().equals(lastSession)){
+                lastSession=chosen.getSessionToken();
+                delivery.clear();
+            }
+            dispatch(key,title,detail,image,start,end,now);
+        } catch(RuntimeException e){reset("Session unavailable • "+e.getClass().getSimpleName());}
+    }
+}
