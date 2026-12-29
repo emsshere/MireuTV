@@ -19,9 +19,36 @@ final class Artwork {
     private static final android.util.LruCache<String,String> years=new android.util.LruCache<>(12);
 
     private static final android.util.LruCache<String,String> recent=new android.util.LruCache<>(12);
-    static void forget(){reset();recent.evictAll();years.evictAll();ids.evictAll();}
+    private static final android.util.LruCache<String,Posters.Movie> movies=new android.util.LruCache<>(12);
+    private static long movieRetry;
+    private static Future<?> movieJob;
+    static Posters.Movie movie(){
+        String id=imdbId;
+        if(id.isEmpty())return null;
+        Posters.Movie cached=movies.get(id);
+        if(cached!=null || movieJob!=null || SystemClock.elapsedRealtime()<movieRetry)return cached;
+        int ticket=version;
+        movieJob=worker.submit(()->{
+            Posters.Movie value;
+            try{value=Posters.movie(id,Artwork::read);}
+            catch(Exception unavailable){value=null;}
+            final Posters.Movie result=value;
+            main.post(()->{
+                if(ticket!=version)return;
+                movieJob=null;
+                if(result==null){movieRetry=SystemClock.elapsedRealtime()+60000;return;}
+                movies.put(id,result);
+                Listener.wake();
+            });
+        });
+        return null;
+    }
+    static void forget(){reset();movies.evictAll();recent.evictAll();years.evictAll();ids.evictAll();}
     static void reset(){
         version++;
+        if(movieJob!=null)movieJob.cancel(true);
+        movieJob=null;
+        movieRetry=0;
         if(job!=null) job.cancel(true);
         job=null;
         imdbId=key=url=status=year="";

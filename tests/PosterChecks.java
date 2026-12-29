@@ -1,6 +1,20 @@
 package app.presence;
 class PosterChecks {
     public static void main(String[] args)throws Exception{
+        Posters.Movie film=Posters.movie("tt0087363",url->{
+            assert url.endsWith("/meta/movie/tt0087363.json");
+            return "{'meta':{'id':'tt0087363','releaseInfo':'1984','genres':['Comedy',null,'Comedy','Horror','Fantasy','Family']}}";
+        });
+        assert NowPlaying.movieTitle("Gremlins",film.year).equals("Gremlins (1984)");
+        assert NowPlaying.movieTitle("Gremlins (1984)",film.year).equals("Gremlins (1984)");
+        assert NowPlaying.movieDetail(false,film.genres,3624000).equals("Comedy · Horror · Fantasy");
+        assert NowPlaying.movieDetail(true,film.genres,3624000).equals("⏸ Paused at 1:00:24");
+        assert NowPlaying.movieDetail(true,"",34000).equals("⏸ Paused at 0:34");
+        assert NowPlaying.movieDetail(false,"",0).equals("🎬 Watching a movie");
+        try{
+            Posters.movie("tt0087363",url->"{'meta':{'id':'tt1234567'}}");
+            throw new AssertionError("Mismatched movie");
+        }catch(java.io.IOException expected){}
         PlaybackMemory memory=new PlaybackMemory();
         memory.update("Midnight Diner","S01E02","tt1234567",1477000,551000,false,1000);
         memory.update("Midnight Diner","S01E02","tt1234567",1477000,551000,true,2000);

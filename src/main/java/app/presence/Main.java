@@ -444,7 +444,7 @@ public class Main extends Activity {
         access=label(a,"",16,WHITE,true,0);
         label(a,"Android grants broad notification access. MireuTV checks media sessions only for the selected player and ignores notification text.",14,SOFT,false,9);
         settings=button(a,"Manage notification access",0xff273449,MINT,14);
-        label(l,"MireuTV   /   0.7.5-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
+        label(l,"MireuTV   /   0.7.7-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
         if(!Bridge.available){c.setVisibility(View.GONE);}
     }
     String clock(long ms){

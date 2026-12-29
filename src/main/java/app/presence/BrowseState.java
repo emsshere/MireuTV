@@ -15,6 +15,14 @@ final class BrowseState {
     private long started, newest=-1, pendingExit=-1, lastGood=-1;
     private long lastInput=-1, newestInput=-1;
 
+    // Recover a foreground transition older than the normal polling window.
+    // Bound the initial read to this boot and the last day. Never infer a
+    // foreground app from a playing media session or a remote interaction.
+    static long queryFrom(long through,long now,long elapsed){
+        long earliest=now-Math.min(elapsed,86400000L);
+        return through<=0 || through>now ? earliest : Math.max(earliest,through-60000L);
+    }
+
     static int signal(int prior,boolean nuvio,boolean resumed){
         // Losing focus alone can be an overlay or an in-app transition.
         if(!resumed)return prior;

@@ -105,7 +105,9 @@ public class Listener extends NotificationListenerService {
         stopSharing();
     }
     static void suspendCard(){
-        if(active!=null){active.browsing.reset();active.clearCard();}
+        // Loss of Discord transport says nothing about which TV app is open.
+        // Keep polling locally and force a fresh publish on reconnection.
+        if(active!=null)active.clearCard(true);
     }
     static void acknowledge(boolean ok){
         if(active!=null){
@@ -121,14 +123,15 @@ public class Listener extends NotificationListenerService {
         Artwork.forget();
         result="Private • sharing off";
     }
-    private void clearCard(){
+    private void clearCard(){clearCard(false);}
+    private void clearCard(boolean preserveBrowseClock){
         memory.clear();
         main.removeCallbacks(due);
         transientSince=-1;
         Artwork.reset();
         if(published) Bridge.clear();
         published=browseCard=false;lastSession=null;idleAt=-1;
-        browsing.state.playback();
+        if(!preserveBrowseClock)browsing.state.playback();
         delivery.clear();
         if(enabled && !Bridge.account.isEmpty()) result="Sharing enabled • waiting for playback";
     }
@@ -204,8 +207,13 @@ public class Listener extends NotificationListenerService {
     void check(){
         try{
             canBrowse=false;
-            if(enabled && !Bridge.account.isEmpty()){
+            if(enabled){
                 try{canBrowse=browsing.poll(this);}catch(RuntimeException ignored){browsing.reset();}
+                if(Bridge.account.isEmpty()){
+                    // Continue processing exits and lock events during a reconnect.
+                    // Do not publish until the account is ready.
+                    return;
+                }
             }
             MediaSessionManager manager=getSystemService(MediaSessionManager.class);
             MediaController chosen=null;
@@ -283,9 +291,18 @@ public class Listener extends NotificationListenerService {
             String search=year.isEmpty()?title:title+" ("+year+")";
             if(!enabled || Bridge.account.isEmpty()) return;
             String image=Artwork.get(search,subtitle,mediaId);
-            if(film) subtitle=year.isEmpty()?Artwork.year:year;
-            String detail=NowPlaying.detail(paused,title,subtitle,position);
-            String link=NowPlaying.link(title,film?subtitle:"",Artwork.imdbId);
+            String detail,link;
+            if(film){
+                Posters.Movie movie=Artwork.movie();
+                if(year.isEmpty())year=Artwork.year;
+                if(year.isEmpty() && movie!=null)year=movie.year;
+                link=NowPlaying.link(title,year,Artwork.imdbId);
+                title=NowPlaying.movieTitle(title,year);
+                subtitle=detail=NowPlaying.movieDetail(paused,movie==null?"":movie.genres,position);
+            }else{
+                detail=NowPlaying.detail(paused,title,subtitle,position);
+                link=NowPlaying.link(title,"",Artwork.imdbId);
+            }
             long[] times=Policy.times(paused,System.currentTimeMillis(),position,duration,speed);
             long start=times[0],end=times[1];
             String key=status+"\n"+title+"\n"+detail+"\n"+image+"\n"+duration+"@"+speed;

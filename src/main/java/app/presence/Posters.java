@@ -10,6 +10,28 @@ final class Posters {
     static String poster(String id){
         return "https://images.metahub.space/poster/medium/"+id+"/img";
     }
+    static final class Movie {
+        final String year, genres;
+        Movie(JSONObject row){
+            String y=row.optString("year",row.optString("releaseInfo",""));
+            year=y.matches("(19|20)[0-9]{2}")?y:"";
+            JSONArray list=row.optJSONArray("genres");
+            if(list==null)list=row.optJSONArray("genre");
+            java.util.Set<String> names=new java.util.LinkedHashSet<>();
+            if(list!=null)for(int i=0;i<list.length() && names.size()<3;i++){
+                if(!(list.opt(i) instanceof String))continue;
+                String name=Policy.clean(list.optString(i));
+                if(!name.isEmpty() && name.length()<=32)names.add(name);
+            }
+            genres=Policy.clean(String.join(" · ",names));
+        }
+    }
+    static Movie movie(String imdb,SeriesArt.Source source) throws Exception {
+        if(imdb.isEmpty() || !id(imdb).equals(imdb))throw new IllegalArgumentException();
+        JSONObject meta=new JSONObject(source.read("https://v3-cinemeta.strem.io/meta/movie/"+imdb+".json")).getJSONObject("meta");
+        if(!imdb.equals(meta.optString("id",meta.optString("imdb_id",""))))throw new java.io.IOException();
+        return new Movie(meta);
+    }
     static String find(String title,String year,String query,String[] release,SeriesArt.Source source) throws Exception {
         String key=Policy.filmKey(title);
         if(key.isEmpty())return "";

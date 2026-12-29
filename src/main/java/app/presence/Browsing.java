@@ -46,7 +46,7 @@ final class Browsing {
             int ticket=generation;
             // Include the previous foreground transition even when there are
             // no recent touches. BrowseState deduplicates replayed timestamps.
-            long from=through==0?now-300000:Math.max(now-300000,through-60000);
+            long from=BrowseState.queryFrom(through,now,elapsed);
             Context app=context.getApplicationContext();
             worker.execute(()->{
                 Sample sample=read(app,from,now);

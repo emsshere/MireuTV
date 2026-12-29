@@ -1,6 +1,37 @@
 package app.presence;
 public class Checks {
  public static void main(String[] args) {
+    // Cold start after a listener restart two hours into a single foreground activity.
+    long now=1700000000000L, elapsed=9*3600000L, entered=now-7200000L;
+    assert BrowseState.queryFrom(0,now,elapsed)<=entered;
+    assert BrowseState.queryFrom(now-1000,now,elapsed)==now-61000;
+    assert BrowseState.queryFrom(0,now,60000)==now-60000;
+    assert BrowseState.queryFrom(now-7200000L,now,elapsed)<=entered;
+    BrowseState longRun=new BrowseState();
+    longRun.sampled(BrowseState.ENTERED,entered,elapsed);
+    assert longRun.since(true,true,999,elapsed)==999;
+    Delivery keepalive=new Delivery();
+    int sends=0;
+    for(int sec=0;sec<=7200;sec++){
+        long t=elapsed+sec*1000L;
+        longRun.sampled(BrowseState.NONE,-1,t);
+        assert longRun.fresh(t);
+        assert longRun.since(true,true,999+sec,t)==999;
+        if(sec==3600)keepalive.clear(); // reconnect
+        if(keepalive.delay("browse/test",999,t)==0){
+            keepalive.record("browse/test",999,t);
+            keepalive.acknowledge(true,t+5);sends++;
+        }
+    }
+    assert sends==721;
+    longRun.playback();
+    assert longRun.since(true,true,8300,elapsed+7201000)==8300;
+    longRun.sampled(BrowseState.LEFT,now+1,elapsed+7202000);
+    longRun.sampled(BrowseState.NONE,-1,elapsed+7206000);
+    assert longRun.since(true,true,8305,elapsed+7206000)==0;
+    longRun.reset();
+    longRun.sampled(BrowseState.LOCKED,now+2,elapsed+7207000);
+    assert longRun.since(true,true,8306,elapsed+7207000)==0;
     BrowseState remote=new BrowseState();
     remote.helper(true,0);
     remote.sampled(BrowseState.ENTERED,1,0);

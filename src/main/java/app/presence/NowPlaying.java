@@ -10,6 +10,15 @@ final class NowPlaying {
         if(Policy.filmKey(title).equalsIgnoreCase(Policy.filmKey(tail)))tail="";
         return Policy.clean("Season "+ep[0]+" · Episode "+ep[1]+(tail.isEmpty()?"":" · "+tail));
     }
+    static String movieTitle(String title,String year){
+        if(!year.matches("(19|20)[0-9]{2}"))return title;
+        String full=Policy.movieBase(title)+" ("+year+")";
+        return Policy.clean(full).equals(full)?full:title;
+    }
+    static String movieDetail(boolean paused,String genres,long position){
+        if(paused)return detail(true,"","",position);
+        return genres.isEmpty()?"🎬 Watching a movie":genres;
+    }
     static String detail(boolean paused,String title,String sub,long position){
         String line=episode(title,sub);
         if(!paused)return line.isEmpty()?"Playing on "+Policy.source():line;
