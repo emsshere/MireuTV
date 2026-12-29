@@ -2,7 +2,9 @@ package app.presence;
 import java.nio.charset.StandardCharsets;
 
 final class Policy {
-    static boolean allowed(String pkg) { return "com.nuvio.app".equals(pkg) || "com.nuvio.tv".equals(pkg); }
+    static volatile boolean stremio;
+    static String source(){return stremio?"Stremio":"Nuvio";}
+    static boolean allowed(String pkg) { return stremio?"com.stremio.one".equals(pkg): "com.nuvio.app".equals(pkg) || "com.nuvio.tv".equals(pkg); }
     static String clean(String s) {
         if (s == null) return "";
         s = s.replaceAll("\\p{Cntrl}", " ").trim();
@@ -33,9 +35,31 @@ final class Policy {
         if(s.matches("\\(?(19|20)[0-9]{2}\\)?")) return s.replace("(","").replace(")","");
         return movieBase(s).equals(s)?"":s.substring(s.length()-5,s.length()-1);
     }
+    static String[] stream(String title,String sub){
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile(
+            "(?iu)^(.+?)\\s*(?:[-–—•|:]\\s*|\\s+)(S[0-9]{1,4} *E[0-9]{1,5}\\b.*)$").matcher(title);
+        if(m.matches()) return new String[]{m.group(1).trim(),m.group(2)};
+        if(episode(sub)==null && sub.matches("(?i)[0-9]{1,4}x[0-9]{1,5}\\b.*"))
+            sub="S"+sub.replaceFirst("(?i)x","E");
+        return new String[]{title,sub};
+    }
+    static String filmKey(String text){
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC)
+            .replaceAll("[\\p{Cf}’‘ʼ'`´]","").replaceAll("[\\p{Z}\\s]+"," ").trim();
+    }
+    static boolean videoRelease(String type,String label){
+        return "movie".equalsIgnoreCase(type) || "video".equalsIgnoreCase(type)
+            || "tvMovie".equalsIgnoreCase(type) || "feature".equalsIgnoreCase(label)
+            || "video".equalsIgnoreCase(label) || "TV movie".equalsIgnoreCase(label);
+    }
     static boolean movie(String name,String sub){
         return sub.isEmpty() || (episode(sub)==null &&
-            (movieBase(name).equalsIgnoreCase(movieBase(sub)) || sub.matches("\\(?(19|20)[0-9]{2}\\)?")));
+            (filmKey(movieBase(name)).equalsIgnoreCase(filmKey(movieBase(sub))) || sub.matches("\\(?(19|20)[0-9]{2}\\)?")));
+    }
+    static String cardDetail(boolean paused,String title,String value){
+        if(value.trim().isEmpty() || filmKey(title).equalsIgnoreCase(filmKey(value)))
+            return paused?"Paused":"Playing on "+source();
+        return detail(paused,value);
     }
     static String detail(boolean paused,String subtitle){
         return paused?clean(subtitle.isEmpty()?"Paused":"Paused • "+subtitle):subtitle;

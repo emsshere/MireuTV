@@ -45,7 +45,7 @@ public final class Sharing extends Service {
             PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Sharing.class)
                 .setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder builder=new Notification.Builder(this,CHANNEL)
-                .setContentTitle("Nuvio sharing is on")
+                .setContentTitle("MireuTV sharing is on")
                 .setContentText("Sharing stays on after you close the app")
                 .setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(open)
                 .setOngoing(true).setShowWhen(false)

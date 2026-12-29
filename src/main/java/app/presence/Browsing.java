@@ -7,6 +7,7 @@ import android.os.*;
 import java.util.concurrent.*;
 
 final class Browsing {
+    static final String STREMIO="https://play-lh.googleusercontent.com/OvTwEXzvUbeyfqdXd1vZiTfbBOTdMAA6EWw5TV00PiSirn7C1iz__HVD6PfXCHkN9quH_XdoPwCIT3GhB1Ukmw=w240-h480";
     static final String ICON="https://play-lh.googleusercontent.com/hae5SIdkvlE-BRF3M3x0vHhKYuGY8wKjeVv575hYYu9rECVehlLCc7E0gqVvqmlgTUCW-eTXBFFlgyOinz2H-2w";
     static final String[] LINES={"Finding something to watch","Exploring movies and series","Choosing the next episode","Just browsing"};
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("browsing",Context.MODE_PRIVATE);}

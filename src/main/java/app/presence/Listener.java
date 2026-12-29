@@ -14,6 +14,7 @@ public class Listener extends NotificationListenerService {
     static boolean enabled, episodes=false, artwork=false;
     static android.graphics.Bitmap art;
     private final Handler main=new Handler(Looper.getMainLooper());
+    private final PlaybackMemory memory=new PlaybackMemory();
     private boolean published,browseCard;
     private final Browsing browsing=new Browsing();
     private boolean canBrowse;
@@ -48,6 +49,7 @@ public class Listener extends NotificationListenerService {
     };
     private void watch(MediaController next){
         if(watching!=null && next!=null && watching.getSessionToken().equals(next.getSessionToken())) return;
+        memory.clear();
         if(watching!=null){
             try{watching.unregisterCallback(changes);}catch(RuntimeException ignored){}
             watching=null;
@@ -109,6 +111,7 @@ public class Listener extends NotificationListenerService {
         result="Private • sharing off";
     }
     private void clearCard(){
+        memory.clear();
         main.removeCallbacks(due);
         transientSince=-1;
         Artwork.reset();
@@ -124,6 +127,16 @@ public class Listener extends NotificationListenerService {
         if(transientSince<0) transientSince=now;
         if(now-transientSince>=4000) reset(message);
     }
+    static void selectPlayer(boolean stremio){
+        if(enabled || Policy.stremio==stremio)return;
+        Policy.stremio=stremio;
+        if(active!=null){
+            active.watch(null);
+            active.browsing.reset();
+            active.reset("Waiting for "+Policy.source());
+            wake();
+        }
+    }
     private void reset(String message) {
         title=subtitle="";
         art=null;
@@ -136,6 +149,7 @@ public class Listener extends NotificationListenerService {
         return Policy.clean(s==null || s.trim().isEmpty()?m.getString(fallback):s);
     }
     private void idle(String reason){
+        memory.clear();
         title=subtitle="";
         art=null;position=duration=0;status=reason;transientSince=-1;
         if(!canBrowse || !enabled || Bridge.account.isEmpty()){
@@ -155,7 +169,7 @@ public class Listener extends NotificationListenerService {
         boolean away=browsing.state.afk(now);
         status=away?"AFK":"Browsing";
         String line=away?"AFK":Browsing.LINES[Browsing.line(this)];
-        dispatch("browse/"+line,"Browsing Nuvio",line,Browsing.ICON,start,0,now);
+        dispatch("browse/"+line,"Browsing "+Policy.source(),line,Policy.stremio?Browsing.STREMIO:Browsing.ICON,start,0,now);
         long threshold=browsing.state.untilAfk(now);
         if(threshold>0 && threshold<1000)main.postDelayed(due,threshold);
     }
@@ -187,7 +201,7 @@ public class Listener extends NotificationListenerService {
                 if(p!=null && p.getState()==PlaybackState.STATE_PLAYING){chosen=c;break;}
             }
             watch(chosen);
-            if(chosen==null){idle("No active Nuvio session");return;}
+            if(chosen==null){idle("Waiting for "+Policy.source());return;}
             MediaMetadata m=chosen.getMetadata();
             PlaybackState p=chosen.getPlaybackState();
             if(p==null || p.getState()==PlaybackState.STATE_NONE || p.getState()==PlaybackState.STATE_STOPPED ||
@@ -209,6 +223,12 @@ public class Listener extends NotificationListenerService {
             if(m==null){waiting("Waiting for player metadata");return;}
             title=field(m,MediaMetadata.METADATA_KEY_DISPLAY_TITLE,MediaMetadata.METADATA_KEY_TITLE);
             subtitle=field(m,MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,MediaMetadata.METADATA_KEY_ARTIST);
+            String mediaId=m.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+            String[] parts=StremioEpisode.parse(title,subtitle,mediaId,
+                m.getString(MediaMetadata.METADATA_KEY_TITLE),
+                m.getString(MediaMetadata.METADATA_KEY_ARTIST),
+                m.getString(MediaMetadata.METADATA_KEY_ALBUM));
+            title=parts[0];subtitle=parts[1];
             art=m.getBitmap(MediaMetadata.METADATA_KEY_ART);
             if(art==null) art=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
             if(art==null) art=m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
@@ -231,7 +251,8 @@ public class Listener extends NotificationListenerService {
             if(!paused && p.getLastPositionUpdateTime()>0 && p.getPosition()>=0)
                 position+=(long)(Math.max(0,now-p.getLastPositionUpdateTime())*speed);
             if(duration>0) position=Math.min(position,duration);
-            if(!enabled || Bridge.account.isEmpty()) return;
+            String[] stable=memory.update(title,subtitle,mediaId,duration,position,paused,now);
+            subtitle=stable[0];mediaId=stable[1];
             boolean film=Policy.movie(title,subtitle);
             String year="";
             if(film){
@@ -244,9 +265,10 @@ public class Listener extends NotificationListenerService {
                 subtitle="";
             }
             String search=year.isEmpty()?title:title+" ("+year+")";
-            String image=artwork?Artwork.get(search,subtitle):"";
+            if(!enabled || Bridge.account.isEmpty()) return;
+            String image=artwork?Artwork.get(search,subtitle,mediaId):"";
             if(film) subtitle=year.isEmpty() && artwork?Artwork.year:year;
-            String detail=Policy.detail(paused,(film || episodes)?subtitle:"");
+            String detail=Policy.cardDetail(paused,title,(film || episodes)?subtitle:"");
             long[] times=Policy.times(paused,System.currentTimeMillis(),position,duration,speed);
             long start=times[0],end=times[1];
             String key=status+"\n"+title+"\n"+detail+"\n"+image+"\n"+duration+"@"+speed;

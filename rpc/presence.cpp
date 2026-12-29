@@ -130,10 +130,10 @@ extern "C" JNIEXPORT void JNICALL Java_app_presence_Bridge_publish(
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Watching);
     auto title=bytes(env,name),state=bytes(env,subtitle),url=bytes(env,image);
-    activity.SetName("on AndroidTV");
+    activity.SetName("MireuTV");
     if(title.size()<2) title="Watching "+title;
     activity.SetDetails(title);
-    if(state.size()>=2) activity.SetState(state);
+    if(state.size()>=2 && state!=title) activity.SetState(state);
     if(!url.empty()){
         discordpp::ActivityAssets assets;
         assets.SetLargeImage(url);

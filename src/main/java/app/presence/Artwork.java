@@ -25,7 +25,12 @@ final class Artwork {
         key=url=status=year="";
         retry=0;
     }
-    static String get(String title,String subtitle){
+    static String get(String title,String subtitle,String mediaId){
+        String imdb=Posters.id(mediaId);
+        if(!imdb.isEmpty()){
+            if(!key.equals(imdb)){reset();key=imdb;status="Player poster";}
+            return Posters.poster(imdb);
+        }
         String next=title+"\n"+subtitle;
         if(next.equals(key) && SystemClock.elapsedRealtime()<retry) return url;
         reset();
@@ -68,7 +73,7 @@ final class Artwork {
         if(Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
         HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection();
         c.setConnectTimeout(5000);c.setReadTimeout(6000);c.setInstanceFollowRedirects(false);
-        c.setRequestProperty("User-Agent","NuvioPresence/0.5.4");
+        c.setRequestProperty("User-Agent","MireuTV/0.7");
         try {
             int code=c.getResponseCode();
             if(code==404 && endpoint.contains("/episodebynumber?")) return "";
@@ -92,21 +97,6 @@ final class Artwork {
             String year=raw.equals(title)?"":raw.substring(raw.length()-5,raw.length()-1);
             return SeriesArt.lookup(title,year,subtitle,Artwork::read);
         }
-        JSONArray list=new JSONObject(read("https://v3-cinemeta.strem.io/catalog/movie/top/search="+query+".json")).getJSONArray("metas");
-        for(int i=0;i<list.length();i++){
-            JSONObject film=list.getJSONObject(i);
-            if(!title.equalsIgnoreCase(film.optString("name").trim())) continue;
-            String y=film.optString("year","");
-            if(!y.matches("(19|20)[0-9]{2}")) y=film.optString("releaseInfo","").replaceFirst("^([0-9]{4}).*","$1");
-            if(!y.matches("(19|20)[0-9]{2}")) y="";
-            if(!title.equals(raw) && !raw.endsWith("("+y+")")) continue;
-            release[0]=y;
-            String poster=film.optString("poster","");
-            if(poster.matches("https://(images\\.metahub\\.space|image\\.tmdb\\.org|m\\.media-amazon\\.com)/[A-Za-z0-9_./@-]+")) return poster;
-            String id=film.optString("id","");
-            if(id.matches("tt[0-9]{6,12}")) return "https://images.metahub.space/poster/medium/"+id+"/img";
-            return "";
-        }
-        return "";
+        return Posters.find(title,raw.equals(title)?"":Policy.movieYear(raw),query,release,Artwork::read);
     }
 }
