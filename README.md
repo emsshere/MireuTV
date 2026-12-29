@@ -11,7 +11,7 @@ Share what you’re watching on NVIDIA SHIELD TV as Discord Rich Presence. Choos
 
 1. Open **Settings → Device Preferences → About** and press **Build** seven times to unlock Developer options.
 2. Go back to Device Preferences → **Developer options** and turn on **Network debugging**.
-3. Sideload the Discord Android APK from a trusted source onto the SHIELD and sign in. A keyboard/mouse or the SHIELD TV remote app can help with the mobile Discord interface.
+3. Sideload the Discord Android APK from a trusted source onto the SHIELD and sign in. A keyboard/mouse or the SHIELD TV remote app can help with the mobile Discord interface. I personally used shield TV the app myself and it worked.
 4. Sideload MireuTV, open it and approve the debugging connection when prompted. Enable playback access and link Discord.
 5. Choose Nuvio or Stremio, select **Share on Discord**, and start playing a movie or episode.
 
