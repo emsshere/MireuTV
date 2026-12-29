@@ -5,7 +5,13 @@ package app.presence;
 final class BrowseState {
     static final int LOCKED=-2, LEFT=-1, NONE=0, ENTERED=1;
     static final long EXIT_GRACE=4000, MAX_SILENCE=15000, AFK_MS=30000;
-    private boolean foreground;
+    private boolean foreground,helperConnected;
+    void helper(boolean connected,long elapsed){
+        if(helperConnected==connected)return;
+        helperConnected=connected;
+        // Never count time spent disconnected against a new AFK interval.
+        lastInput=connected && started!=0?elapsed:-1;
+    }
     private long started, newest=-1, pendingExit=-1, lastGood=-1;
     private long lastInput=-1, newestInput=-1;
 
@@ -50,10 +56,16 @@ final class BrowseState {
         }
         return started;
     }
+    boolean navigation(long elapsed){
+        if(!helperConnected || !foreground || pendingExit>=0 || started==0 || !fresh(elapsed))return false;
+        boolean wasAway=afk(elapsed);
+        lastInput=elapsed;
+        return wasAway;
+    }
     boolean afk(long elapsed){
-        return started!=0 && lastInput>=0 && elapsed-lastInput>=AFK_MS;
+        return helperConnected && started!=0 && lastInput>=0 && elapsed-lastInput>=AFK_MS;
     }
     long untilAfk(long elapsed){
-        return started==0 || lastInput<0?0:Math.max(0,lastInput+AFK_MS-elapsed);
+        return !helperConnected || started==0 || lastInput<0?0:Math.max(0,lastInput+AFK_MS-elapsed);
     }
 }

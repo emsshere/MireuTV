@@ -18,7 +18,7 @@ final class Bridge {
     private static native void login(long app);
     private static native void logout();
     private static native String identity();
-    private static native void publish(byte[] title,byte[] subtitle,byte[] image,long start,long end);
+    private static native void publish(byte[] title,byte[] subtitle,byte[] image,byte[] link,long start,long end);
     private static native int pump();
     private static native void remove();
     private static final Runnable retry=()->startSaved();
@@ -153,11 +153,11 @@ final class Bridge {
         storageError=saved=store!=null && !store.forget();
         Listener.result=saved?"Unable to forget login • try again":"Signed out • sharing off";
     }
-    static void send(String title,String subtitle,String image,long start,long end){
+    static void send(String title,String subtitle,String image,String link,long start,long end){
         if(account.isEmpty()) return;
         Listener.result="Sending update…";
         publish(title.getBytes(StandardCharsets.UTF_8),subtitle.getBytes(StandardCharsets.UTF_8),
-                image.getBytes(StandardCharsets.UTF_8),start,end);
+                image.getBytes(StandardCharsets.UTF_8),link.getBytes(StandardCharsets.UTF_8),start,end);
     }
     static void clear(){if(ready) remove();}
 }

@@ -1,6 +1,21 @@
 package app.presence;
 public class Checks {
  public static void main(String[] args) {
+    BrowseState remote=new BrowseState();
+    remote.helper(true,0);
+    remote.sampled(BrowseState.ENTERED,1,0);
+    assert remote.since(true,true,80,0)==80;
+    remote.sampled(BrowseState.NONE,-1,30500);
+    assert remote.afk(30500);
+    assert remote.navigation(30600);
+    assert !remote.afk(30600);
+    assert remote.since(true,true,111,31000)==80;
+    assert !remote.navigation(31100); // Active input delays AFK without republishing.
+    assert remote.untilAfk(31100)==30000;
+    remote.sampled(BrowseState.LEFT,99,32000);
+    assert !remote.navigation(32001);
+    remote.sampled(BrowseState.NONE,-1,36500);
+    assert remote.since(true,true,116,36500)==0;
     assert Policy.movie("Scrooged","Scrooged");
     assert Policy.movie("Scrooged (1988)","Scrooged");
     assert Policy.movie("Scrooged","1988");
@@ -13,6 +28,10 @@ public class Checks {
     assert !Policy.allowed("com.nuvio.tv.fake");
     assert !Policy.allowed(null);
     assert !Policy.allowed("com.spotify.music");
+    Policy.stremio=true;
+    assert Policy.allowed("com.stremio.one");
+    assert !Policy.allowed("com.nuvio.tv");
+    Policy.stremio=false;
     assert Policy.clean("   S01E03 ").equals("S01E03");
     assert Policy.clean("https://example.org").isEmpty();
     assert Policy.clean("🍿".repeat(100)).length()==62;
@@ -54,7 +73,21 @@ public class Checks {
     delivery.acknowledge(true,18100);
     assert delivery.delay("next",15,19000)==1000;
     assert delivery.delay("next",15,20000)==0;
+    BrowseState optional=new BrowseState();
+    optional.sampled(BrowseState.ENTERED,1,0);
+    assert optional.since(true,true,80,0)==80;
+    optional.sampled(BrowseState.NONE,-1,60000);
+    assert !optional.afk(60000) && optional.untilAfk(60000)==0;
+    optional.helper(true,60000);
+    optional.helper(true,80000);
+    assert !optional.afk(89999) && optional.afk(90000);
+    optional.helper(false,90001);
+    assert !optional.afk(90001) && optional.untilAfk(90001)==0;
+    assert optional.since(true,true,170,90001)==80;
+    optional.helper(true,90002);
+    assert optional.untilAfk(90002)==30000;
     BrowseState browse=new BrowseState();
+    browse.helper(true,0);
     int enter=BrowseState.signal(0,true,true);
     int other=BrowseState.signal(0,false,true);
     int pause=BrowseState.signal(0,true,false);

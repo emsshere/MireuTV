@@ -19,13 +19,13 @@ public class Main extends Activity {
     private String pendingAccount="";
     Handler h=new Handler(Looper.getMainLooper());
     LinearLayout root,hero,share,head,accountLink;
-    LinearLayout[] pages=new LinearLayout[3],tabs=new LinearLayout[3];
-    ScrollView[] scrolls=new ScrollView[3];
-    TextView[] captions=new TextView[3];
-    Glyph[] icons=new Glyph[3];
-    TextView title,sub,state,result,access,identity,handle,badge,detail,elapsed,remaining,hint,initial,flags;
+    LinearLayout[] pages=new LinearLayout[4],tabs=new LinearLayout[4];
+    ScrollView[] scrolls=new ScrollView[4];
+    TextView[] captions=new TextView[4];
+    Glyph[] icons=new Glyph[4];
+    TextView title,sub,state,result,access,identity,handle,badge,detail,elapsed,remaining,initial;
     Button settings,toggle,notificationSettings,login,forget,step;
-    Switch episodes,artwork,motion,browse;
+    Switch motion,browse;
     Button usage,browseLine;
     TextView browseInfo;
     ImageView cover;
@@ -34,7 +34,8 @@ public class Main extends Activity {
     LinearLayout[] players=new LinearLayout[2];
     TextView[] selection=new TextView[2];
     Dusk sky;
-    LinearLayout quick;
+    LinearLayout devices;
+    Button helper;
     Button[] colors=new Button[3];
     FrameLayout scene;
     int page;
@@ -50,8 +51,8 @@ public class Main extends Activity {
     void remote(View v){
         v.setFocusable(true);
         StateListDrawable outline=new StateListDrawable();
-        GradientDrawable ring=shape(Color.TRANSPARENT,14,WHITE);
-        ring.setStroke(dp(3),WHITE);
+        GradientDrawable ring=shape(Color.TRANSPARENT,16,LILAC);
+        ring.setStroke(dp(2),0xffc7a6ff);
         outline.addState(new int[]{android.R.attr.state_focused},ring);
         outline.addState(new int[]{},new ColorDrawable(Color.TRANSPARENT));
         v.setForeground(outline);
@@ -117,14 +118,14 @@ public class Main extends Activity {
     }
     void select(int which,boolean transition){
         page=which;
-        for(int i=0;i<3;i++){
+        for(int i=0;i<4;i++){
             boolean here=i==page;
             scrolls[i].animate().cancel();
             scrolls[i].setAlpha(1);scrolls[i].setTranslationY(0);
             scrolls[i].setVisibility(here?View.VISIBLE:View.GONE);
             tabs[i].setSelected(here);
-            touch(tabs[i],here?0xff193236:0,17,0);
-            captions[i].setTextColor(here?MINT:SOFT);icons[i].tint(here?MINT:SOFT);
+            touch(tabs[i],here?0xff493377:0,17,0);
+            captions[i].setTextColor(here?WHITE:SOFT);icons[i].tint(here?WHITE:SOFT);
         }
         if(transition)render();
         if(transition && animate())enter(scrolls[which],0,6);
@@ -132,54 +133,81 @@ public class Main extends Activity {
     @Override public void onBackPressed(){if(page!=0){select(0,true);tabs[0].requestFocus();}else super.onBackPressed();}
     @SuppressWarnings("deprecation")
     void shell(){
-        root=box(false);root.setBackgroundColor(BG);
+        root=box(true);root.setBackgroundColor(BG);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         root.setOnApplyWindowInsetsListener((v,in)->{
             int left=in.getSystemWindowInsetLeft(),right=in.getSystemWindowInsetRight();
-            int extra=Math.max(0,(v.getWidth()-left-right-dp(820))/2);
+            int extra=0;
             v.setPadding(left+extra,in.getSystemWindowInsetTop(),right+extra,in.getSystemWindowInsetBottom());
             return in;
         });
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol)v.requestApplyInsets();});
         setContentView(root);
-        head=box(true);pad(head,20,15);add(root,head,0);
-        logo=new ImageView(this);logo.setImageResource(R.drawable.mireu);put(head,logo,40,40,0,0);gap(head,8);
-        TextView name=text("MireuTV",22,0xffffda8a,true);name.setLetterSpacing(-.035f);put(head,name,0,-2,1,0);
-        badge=text("",12,MINT,true);pad(badge,10,6);put(head,badge,-2,-2,0,0);
-        FrameLayout host=new FrameLayout(this);put(root,host,-1,0,1,0);
-        LinearLayout nav=box(true);pad(nav,12,8);nav.setBackgroundColor(0xff101523);add(root,nav,0);
-        String[] names={"Activity","Settings","Account"};
-        for(int i=0;i<3;i++){
+        LinearLayout nav=box(false);nav.setPadding(dp(24),dp(22),dp(14),dp(22));nav.setBackgroundColor(BG==Color.BLACK?BG:0xff101020);
+        ScrollView rail=new ScrollView(this);rail.setFillViewport(true);rail.setBackgroundColor(BG==Color.BLACK?BG:0xff101020);rail.addView(nav);put(root,rail,206,-1,0,0);
+        head=box(true);add(nav,head,0);
+        logo=new ImageView(this);logo.setImageResource(R.drawable.mireu);put(head,logo,40,40,0,0);
+        gap(head,6);put(head,text("MireuTV",21,0xffffda8a,true),0,-2,1,0);
+        FrameLayout host=new FrameLayout(this);put(root,host,0,-1,1,0);
+        String[] names={"Apps","Activity","Settings","Account"};
+        for(int i=0;i<4;i++){
             final int n=i;
             scrolls[i]=new ScrollView(this);scrolls[i].setVerticalScrollBarEnabled(false);
-            pages[i]=box(false);pages[i].setPadding(dp(18),dp(5),dp(18),dp(28));
+            pages[i]=box(false);pages[i].setPadding(dp(24),dp(22),dp(24),dp(28));
             scrolls[i].addView(pages[i]);host.addView(scrolls[i]);
-            tabs[i]=box(false);tabs[i].setGravity(Gravity.CENTER);pad(tabs[i],2,8);put(nav,tabs[i],0,-2,1,0);
-            icons[i]=glyph(tabs[i],i+1,23,SOFT);
-            captions[i]=text(names[i],12,SOFT,true);captions[i].setGravity(Gravity.CENTER);add(tabs[i],captions[i],4);
+            tabs[i]=box(true);pad(tabs[i],14,13);add(nav,tabs[i],i==0?25:5);
+            icons[i]=glyph(tabs[i],i==0?Glyph.APPS:i,21,SOFT);gap(tabs[i],10);
+            captions[i]=text(names[i],15,SOFT,true);put(tabs[i],captions[i],0,-2,1,0);
             tabs[i].setContentDescription(names[i]);tabs[i].setOnClickListener(v->select(n,true));
         }
+        divider(nav);
+        LinearLayout join=box(true);pad(join,10,12);add(nav,join,12);touch(join,0xff292344,14,0);
+        ImageView discord=new ImageView(this);
+        try{discord.setImageDrawable(getPackageManager().getApplicationIcon("com.discord"));}
+        catch(android.content.pm.PackageManager.NameNotFoundException e){discord.setImageResource(R.drawable.discord);}
+        put(join,discord,26,26,0,0);gap(join,8);put(join,text("Join Discord",14,WHITE,true),0,-2,1,0);
+        join.setContentDescription("Join the Mireu Discord server");
+        join.setOnClickListener(v->{
+            String invite="https://discord.gg/YN63Vszd6J";
+            try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(invite)));}
+            catch(ActivityNotFoundException e){new AlertDialog.Builder(this).setTitle("Join Discord")
+                .setMessage("Open this link on your phone\n"+invite).setPositiveButton("OK",null).show();}
+        });
+        put(nav,new Space(this),-1,0,1,0);
+        badge=text("",13,MINT,true);pad(badge,12,9);add(nav,badge,20);
     }
     void dashboard(){
         LinearLayout home=pages[0];
-        LinearLayout devices=box(true);add(home,devices,0);
+        label(home,"Welcome",30,WHITE,true,4);
+        label(home,"Choose an app to share on Discord.",16,SOFT,false,5);
+        devices=box(true);devices.setGravity(Gravity.CENTER);devices.setClipChildren(false);
+        add(home,devices,32);
+        devices.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int side=Math.min(dp(246),Math.min((r-l-dp(36))/2,Math.max(dp(160),root.getHeight()-dp(165))));
+            if(side<=0)return;
+            for(LinearLayout tile:players){
+                ViewGroup.LayoutParams lp=tile.getLayoutParams();
+                if(lp.width!=side){lp.width=lp.height=side;tile.setLayoutParams(lp);}
+            }
+        });
         for(int i=0;i<2;i++){
             int index=i;
-            if(i==1)gap(devices,14);
-            LinearLayout tile=players[i]=box(true);pad(tile,16,10);put(devices,tile,0,-2,1,0);
+            if(i==1)gap(devices,22);
+            LinearLayout tile=players[i]=box(false);tile.setGravity(Gravity.CENTER);
+            pad(tile,6,8);put(devices,tile,196,196,0,0);
             ImageView image=new ImageView(this);
             image.setImageResource(i==0?R.drawable.app_nuvio:R.drawable.app_stremio);
-            put(tile,image,38,38,0,0);gap(tile,12);
-            put(tile,text(i==0?"Nuvio":"Stremio",18,WHITE,true),0,-2,1,0);
-            selection[i]=text("",13,MINT,true);put(tile,selection[i],-2,-2,0,0);
+            put(tile,image,84,84,0,0);
+            put(tile,text(i==0?"Nuvio":"Stremio",21,WHITE,true),-2,-2,0,12);
+            selection[i]=text("",13,MINT,true);put(tile,selection[i],-2,-2,0,5);
             tile.setOnFocusChangeListener((v,focus)->{
                 float zoom=focus && animate()?1.02f:1f;
                 v.animate().scaleX(zoom).scaleY(zoom).setDuration(animate()?150:0).start();
             });
             tile.setOnClickListener(v->{
-                if(Policy.stremio==(index==1))return;
+                if(Policy.stremio==(index==1)){openActivity();return;}
                 if(Listener.enabled){
                     new AlertDialog.Builder(this).setTitle("Switch player?")
                         .setMessage("This stops Discord sharing. Start sharing again for the new player when ready.")
@@ -190,6 +218,8 @@ public class Main extends Activity {
             });
         }
         markPlayer();
+        home=pages[1];
+        label(home,"Activity",28,WHITE,true,4);
         LinearLayout column=box(true);column.setGravity(Gravity.TOP);add(home,column,14);
         LinearLayout left=box(false),right=box(false);
         put(column,left,0,-2,1.35f,0);gap(column,14);put(column,right,0,-2,1,0);
@@ -222,26 +252,27 @@ public class Main extends Activity {
         initial.setGravity(Gravity.CENTER);initial.setBackground(shape(0xff312e51,22,0));put(accountLink,initial,42,42,0,0);
         gap(accountLink,12);LinearLayout who=box(false);put(accountLink,who,0,-2,1,0);
         handle=label(who,"",15,WHITE,true,0);detail=label(who,"",13,SOFT,false,4);
-        glyph(accountLink,Glyph.NEXT,19,SOFT);accountLink.setOnClickListener(v->select(2,true));
-        quick=box(true);add(left,quick,9);pad(quick,15,14);touch(quick,PANEL,20,LINE);
-        glyph(quick,Glyph.MIX,22,MINT);gap(quick,12);flags=text("",14,WHITE,true);put(quick,flags,0,-2,1,0);
-        glyph(quick,Glyph.NEXT,19,SOFT);quick.setOnClickListener(v->select(1,true));
-        if(!Bridge.available){quick.setVisibility(View.GONE);accountLink.setVisibility(View.GONE);}
+        glyph(accountLink,Glyph.NEXT,19,SOFT);accountLink.setOnClickListener(v->select(3,true));
+        if(!Bridge.available)accountLink.setVisibility(View.GONE);
+    }
+    void openActivity(){
+        select(1,true);
+        (toggle.getVisibility()==View.VISIBLE?toggle:step).requestFocus();
     }
     void markPlayer(){
         for(int i=0;i<2;i++){
             boolean here=Policy.stremio==(i==1);
-            touch(players[i],here?0xff153835:PANEL,16,here?MINT:LINE);
+            touch(players[i],here?0xff2b2247:PANEL,16,here?LILAC:LINE);
             players[i].setSelected(here);
-            selection[i].setText(here?"Selected":"");
+            selection[i].setTextColor(here?LILAC:SOFT);
+            selection[i].setText(here?"✓  Selected":"Movies & series");
             players[i].setContentDescription((i==0?"Nuvio":"Stremio")+(here?", selected":""));
         }
     }
     void choosePlayer(int index){
         Listener.selectPlayer(index==1);
         getPreferences(MODE_PRIVATE).edit().putBoolean("stremio",Policy.stremio).apply();
-        markPlayer();render();
-        if(animate())enter(scene,0,6);
+        markPlayer();openActivity();
     }
     void chooseSky(int choice){
         sky.palette(choice);
@@ -256,22 +287,27 @@ public class Main extends Activity {
         if(browse==null)return;
         boolean on=browse.isChecked();
         boolean allowed=on && Browsing.granted(this);
+        helper.setVisibility(on && allowed?View.VISIBLE:View.GONE);
         usage.setVisibility(on?View.VISIBLE:View.GONE);
         browseLine.setVisibility(on?View.VISIBLE:View.GONE);
         browseInfo.setVisibility(on?View.VISIBLE:View.GONE);
         if(!on)return;
         usage.setText(allowed?"Manage usage access":"Allow usage access");
         browseLine.setText(Browsing.LINES[Browsing.line(this)]+"  ▾");
-        browseInfo.setText((allowed?"Usage access granted. ":"Select MireuTV in Android’s Usage access settings. ")+
-            "This permission can reveal app usage across your TV. While sharing, the app checks the selected player’s foreground status and interaction times. Android can miss or delay interactions. App history stays on your device.");
+        browseInfo.setText(allowed?"AFK setup is optional. MireuTV works without it. I also use it for testing and may keep or remove it as development continues, depending on whether it’s still needed.":
+            "Allow usage access to detect the selected app. App history stays on this TV.");
     }
     void browseOptions(LinearLayout options){
-        divider(options);
+
         browse=option(options,Glyph.SIGNAL,"Browsing status",
-            "Show the selected app while browsing until playback starts. Show AFK after 30 seconds without detected activity.",Browsing.enabled(this));
+            "Show your browsing message until playback starts.",Browsing.enabled(this));
         browseInfo=label(options,"",13,SOFT,false,10);
         usage=button(options,"Allow usage access",0xff273449,MINT,12);
         browseLine=button(options,"",0xff302b49,LILAC,9);
+        helper=button(options,"AFK off • Setup",0xff273449,MINT,9);
+        helper.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("AFK helper")
+            .setMessage("To change AFK detection, open SHIELD Settings → Device Preferences → Accessibility → MireuTV remote activity.\n\nWhen enabled, AFK appears after 30 seconds of inactivity and clears on detected navigation. Browsing and playback work with the helper off.")
+            .setPositiveButton("Got it",null).show());
         browse.setOnCheckedChangeListener((v,on)->{
             Browsing.enable(this,on);browseSettings();Listener.wake();
         });
@@ -287,21 +323,12 @@ public class Main extends Activity {
         browseSettings();
     }
     void preferences(){
-        LinearLayout l=pages[1];
+        LinearLayout l=pages[2];
         label(l,"Settings",28,WHITE,true,4);
-        hint=label(l,"",15,SOFT,false,6);
         if(Bridge.available)section(l,"DISCORD ACTIVITY");
         LinearLayout options=card(l,10);
-        episodes=option(options,Glyph.TEXT,"Episode subtitle","Include the season, number and episode title when available.",getPreferences(MODE_PRIVATE).getBoolean("episode",Listener.episodes));
-        divider(options);
-        artwork=option(options,Glyph.IMAGE,"Cover artwork","Find an episode still or poster for Discord.",getPreferences(MODE_PRIVATE).getBoolean("covers",Listener.artwork));
-        label(options,"MireuTV uses a public IMDb ID when available. Otherwise it sends titles to Cinemeta or IMDb, or show names and episode numbers to TVmaze. Discord receives a public image link.",13,SOFT,false,10);
-        TextView sources=label(options,"https://www.tvmaze.com (CC BY-SA)\nCinemeta / MetaHub",13,MINT,false,10);
-        sources.setLinkTextColor(MINT);android.text.util.Linkify.addLinks(sources,android.text.util.Linkify.WEB_URLS);
         if(Bridge.available)browseOptions(options);
-        artwork.setOnCheckedChangeListener((v,on)->getPreferences(MODE_PRIVATE).edit().putBoolean("covers",on).apply());
-        episodes.setOnCheckedChangeListener((v,on)->getPreferences(MODE_PRIVATE).edit().putBoolean("episode",on).apply());
-        section(l,"APP");
+        section(l,"APPEARANCE");
         LinearLayout app=card(l,10);
         label(app,"Dashboard sky",16,WHITE,true,1);
         LinearLayout shades=box(true);add(app,shades,12);
@@ -327,9 +354,13 @@ public class Main extends Activity {
         motion=option(app,Glyph.SPARK,"Animations","Play the opening animation and page transitions.",getPreferences(MODE_PRIVATE).getBoolean("motion",true));
         motion.setOnCheckedChangeListener((v,on)->getPreferences(MODE_PRIVATE).edit().putBoolean("motion",on).apply());
         divider(app);
-        LinearLayout notices=row(app,Glyph.BELL,"Notification settings",6);
+        section(l,"SYSTEM");
+        LinearLayout system=card(l,10);
+        LinearLayout notices=row(system,Glyph.BELL,"Notification settings",6);
         notices.setMinimumHeight(dp(48));glyph(notices,Glyph.NEXT,18,SOFT);
         remote(notices);notices.setOnClickListener(v->notificationSettings.performClick());
+        section(l,"MEDIA SOURCES");
+        label(l,"MireuTV looks up titles and episode details through Cinemeta, IMDb and TVmaze (CC BY-SA). Images may also come from MetaHub.",13,SOFT,false,8);
         if(!Bridge.available){options.setVisibility(View.GONE);notices.setVisibility(View.GONE);}
     }
 
@@ -400,7 +431,7 @@ public class Main extends Activity {
         },"ShieldSetup").start();
     }
     void account(){
-        LinearLayout l=pages[2];
+        LinearLayout l=pages[3];
         label(l,"Account",28,WHITE,true,4);
         if(Bridge.available)section(l,"DISCORD");
         LinearLayout c=card(l,10);
@@ -413,10 +444,8 @@ public class Main extends Activity {
         access=label(a,"",16,WHITE,true,0);
         label(a,"Android grants broad notification access. MireuTV checks media sessions only for the selected player and ignores notification text.",14,SOFT,false,9);
         settings=button(a,"Manage notification access",0xff273449,MINT,14);
-        LinearLayout privacy=card(l,14);row(privacy,Glyph.LOCK,"Sharing privacy",0);
-        label(privacy,"Sharing sends titles and playback times, including paused titles. It stays on after you swipe the app away. Stop in Presence or from the notification. A fresh process starts with sharing off.",14,SOFT,false,9);
-        label(l,"MireuTV   /   0.7.0-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
-        if(!Bridge.available){c.setVisibility(View.GONE);privacy.setVisibility(View.GONE);}
+        label(l,"MireuTV   /   0.7.5-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
+        if(!Bridge.available){c.setVisibility(View.GONE);}
     }
     String clock(long ms){
         long s=ms/1000;
@@ -438,9 +467,9 @@ public class Main extends Activity {
         boolean away="AFK".equals(Listener.status);
         boolean browsing=live && ("Browsing".equals(Listener.status) || away) && !playing;
         title.setText(playing?Listener.title:browsing?"Browsing "+Policy.source():"Nothing playing");
-        sub.setText(playing?Listener.subtitle:browsing?(away?"AFK":Browsing.LINES[Browsing.line(this)]):connected?"Play something in "+Policy.source()+".":"Connect playback to see your titles here.");
+        sub.setText(playing?NowPlaying.episode(Listener.title,Listener.subtitle):browsing?Listener.browseLine:connected?"Play something in "+Policy.source()+".":"Connect playback to see your titles here.");
         sub.setVisibility(playing && Listener.subtitle.isEmpty()?View.GONE:View.VISIBLE);
-        state.setText(playing || browsing?Listener.status:"Local preview");
+        state.setText(playing || browsing?Policy.source()+"  ·  "+Listener.status:"Local preview");
         if(shown!=Listener.art){
             shown=Listener.art;cover.setImageBitmap(shown);
         }
@@ -453,11 +482,11 @@ public class Main extends Activity {
         if(!live && !connected)message="Android grants broad notification access. This app checks only the selected player and ignores notification text.";
         else if(!live && !linked && !Bridge.busy && message.startsWith("Private"))message="Select Link to authorize your Discord account.";
         else if(!live && ready && (message.startsWith("Private") || message.startsWith("Connected")))
-            message="Share titles and playback times, even while paused. Sharing stays on after you swipe the app away.";
+            message="Share playback, episode details and a FindIt link. Titles are sent to artwork providers.";
         if(!Bridge.available)message=connected?"Local preview only. Discord is disabled.":message;
         if(live && !playing && browse!=null && browse.isChecked() && !Browsing.granted(this))
             message+="\nBrowsing needs usage access in Settings.";
-        result.setText(message+(Artwork.status.isEmpty()?"":"\n"+Artwork.status));
+        result.setText(message);
         step.setVisibility(!live && !ready && (!connected || Bridge.available)?View.VISIBLE:View.GONE);
         step.setText(!connected?"Set up playback access":Bridge.busy?"Cancel connection":Bridge.saved?"Reconnect Discord":"Link Discord");
         step.setEnabled(!connected || Bridge.ready);
@@ -479,9 +508,7 @@ public class Main extends Activity {
         login.setVisibility(linked?View.GONE:View.VISIBLE);
         login.setText(Bridge.busy?"Cancel":Bridge.saved?"Reconnect":"Link Discord");
         login.setEnabled(Bridge.ready);
-        artwork.setEnabled(!live);episodes.setEnabled(!live);
-        hint.setText(!Bridge.available?"Local preview settings":live?"Stop sharing to edit artwork and subtitles.":"Choose what appears alongside your title.");
-        flags.setText("Subtitles "+(episodes.isChecked()?"on":"off")+"   ·   Artwork "+(artwork.isChecked()?"on":"off"));
+        if(helper!=null)helper.setText(RemoteActivity.connected?"AFK on • 30 seconds":"AFK off • Setup");
     }
     final Runnable refresh=new Runnable(){public void run(){render();h.postDelayed(this,750);}};
     public void onCreate(Bundle b){
@@ -506,10 +533,6 @@ public class Main extends Activity {
                     .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
                 catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_SETTINGS));}
             });
-            if(b!=null){
-                artwork.setChecked(b.getBoolean("art",Listener.artwork));
-                episodes.setChecked(b.getBoolean("episodes",Listener.episodes));
-            }
             if(b!=null && b.containsKey("pendingAccount")){
                 pendingAccount=b.getString("pendingAccount","");
                 waitingForPermission=b.getBoolean("waiting");
@@ -549,7 +572,7 @@ public class Main extends Activity {
             logo.animate().scaleX(1).scaleY(1).rotation(0).setDuration(520)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(1.25f)).start();
             enter(scene,445,12);enter(share,490,10);enter(accountLink,530,8);
-            enter(quick,510,8);sky.launch();
+            enter(devices,465,9);sky.launch();
         }
     }
     private void updateNotice(){
@@ -561,7 +584,7 @@ public class Main extends Activity {
     }
     protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
-        out.putInt("page",page);out.putBoolean("art",artwork.isChecked());out.putBoolean("episodes",episodes.isChecked());
+        out.putInt("page",page);
         if(waitingForPermission || startWhenResumed){
             out.putString("pendingAccount",pendingAccount);
             out.putBoolean("waiting",waitingForPermission);
@@ -591,7 +614,7 @@ public class Main extends Activity {
             return;
         }
         if(!Sharing.begin(this)) return;
-        Listener.artwork=artwork.isChecked();Listener.episodes=episodes.isChecked();Listener.enabled=true;
+        Listener.enabled=true;
         Listener.result="Sharing enabled • waiting for playback";
         updateNotice();
         Listener.active.check();render();

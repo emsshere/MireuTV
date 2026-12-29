@@ -18,10 +18,16 @@ class PosterChecks {
         assert StremioEpisode.parse("Show","Return","tt1234567:2:4")[1].equals("S02E04 - Return");
         assert Posters.id("tt1234567:2:4").equals("tt1234567");
         assert Posters.id("https://private/tt1234567").isEmpty();
-        String[] release={""};
+        assert NowPlaying.detail(true,"Series","S01E05 - Return",34000).equals("⏸ Paused at 0:34  ·  Season 1 · Episode 5 · Return");
+        assert NowPlaying.detail(true,"Film","Film",3661000).equals("⏸ Paused at 1:01:01");
+        assert NowPlaying.link("Film","","tt1234567").equals("https://www.imdb.com/title/tt1234567/");
+        assert NowPlaying.link("A & B","2001","bad").endsWith("A%20%26%20B%20%282001%29");
+        assert NowPlaying.link("","","").isEmpty();
+        String[] release={"",""};
         SeriesArt.Source two=q->"{'metas':[{'name':'Film','year':1987,'id':'tt1234567'},{'name':'Film','year':2001,'id':'tt7654321'}]}";
         assert Posters.find("Film","","Film",release,two).isEmpty();
         assert Posters.find("Film","2001","Film",release,two).contains("tt7654321");
+        assert release[1].equals("tt7654321");
         assert Posters.find("Film","1987","Film",release,q->{
             if(q.contains("cinemeta"))throw new java.io.IOException();
             return "{'d':[{'l':'Film','qid':'movie','y':1987,'id':'tt1234567'}]}";

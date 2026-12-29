@@ -11,7 +11,7 @@ public class Listener extends NotificationListenerService {
     static String title="", subtitle="", status="Waiting for notification access", result="Private • sharing off";
     static long position, duration;
     static final long id=1586730535936589877L;
-    static boolean enabled, episodes=false, artwork=false;
+    static boolean enabled;
     static android.graphics.Bitmap art;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final PlaybackMemory memory=new PlaybackMemory();
@@ -37,6 +37,17 @@ public class Listener extends NotificationListenerService {
     private boolean queued;
     private final Runnable event=()->{queued=false;if(active==this) check();};
     private final Runnable due=()->{if(active==this && enabled) check();};
+    static String browseLine="";
+    static void helperChanged(boolean connected){
+        Listener l=active;
+        if(l==null)return;
+        l.browsing.state.helper(connected,SystemClock.elapsedRealtime());
+        if(enabled && l.browseCard)wake();
+    }
+    static void onNavigation(){
+        Listener l=active;
+        if(l!=null && enabled && l.browseCard && l.browsing.state.navigation(SystemClock.elapsedRealtime()))wake();
+    }
     static void wake(){
         Listener l=active;
         if(l!=null && !l.queued){l.queued=true;l.main.postDelayed(l.event,60);}
@@ -125,7 +136,10 @@ public class Listener extends NotificationListenerService {
         status=message;
         long now=SystemClock.elapsedRealtime();
         if(transientSince<0) transientSince=now;
-        if(now-transientSince>=4000) reset(message);
+        if(now-transientSince>=4000){
+            if(canBrowse && enabled && !Bridge.account.isEmpty())idle(message);
+            else reset(message);
+        }
     }
     static void selectPlayer(boolean stremio){
         if(enabled || Policy.stremio==stremio)return;
@@ -157,6 +171,7 @@ public class Listener extends NotificationListenerService {
         }
         long now=SystemClock.elapsedRealtime();
         if(idleAt<0)idleAt=now;
+        browsing.state.helper(RemoteActivity.connected,now);
         long start=browsing.state.since(canBrowse,true,System.currentTimeMillis()/1000,now);
         if(start==0){clearCard();return;}
         if(!published && now-idleAt<900){
@@ -168,12 +183,13 @@ public class Listener extends NotificationListenerService {
         }
         boolean away=browsing.state.afk(now);
         status=away?"AFK":"Browsing";
-        String line=away?"AFK":Browsing.LINES[Browsing.line(this)];
-        dispatch("browse/"+line,"Browsing "+Policy.source(),line,Policy.stremio?Browsing.STREMIO:Browsing.ICON,start,0,now);
+        String line=browseLine=away?"AFK":Browsing.LINES[Browsing.line(this)];
+        dispatch("browse/"+line,"Browsing "+Policy.source(),line,Policy.stremio?Browsing.STREMIO:Browsing.ICON,
+            "https://github.com/emsshere/MireuTV",start,0,now);
         long threshold=browsing.state.untilAfk(now);
         if(threshold>0 && threshold<1000)main.postDelayed(due,threshold);
     }
-    private void dispatch(String key,String name,String detail,String image,long start,long end,long now){
+    private void dispatch(String key,String name,String detail,String image,String link,long start,long end,long now){
         main.removeCallbacks(due);
         long wait=delivery.delay(key,start,now);
         if(delivery.stalled() && Bridge.recover()) return;
@@ -181,7 +197,7 @@ public class Listener extends NotificationListenerService {
             if(wait>1500) result="Update queued • retrying shortly";
             main.postDelayed(due,wait);
         }else if(wait==0){
-            Bridge.send(name,detail,image,start,end);
+            Bridge.send(name,detail,image,link,start,end);
             delivery.record(key,start,now);published=true;
         }
     }
@@ -266,9 +282,10 @@ public class Listener extends NotificationListenerService {
             }
             String search=year.isEmpty()?title:title+" ("+year+")";
             if(!enabled || Bridge.account.isEmpty()) return;
-            String image=artwork?Artwork.get(search,subtitle,mediaId):"";
-            if(film) subtitle=year.isEmpty() && artwork?Artwork.year:year;
-            String detail=Policy.cardDetail(paused,title,(film || episodes)?subtitle:"");
+            String image=Artwork.get(search,subtitle,mediaId);
+            if(film) subtitle=year.isEmpty()?Artwork.year:year;
+            String detail=NowPlaying.detail(paused,title,subtitle,position);
+            String link=NowPlaying.link(title,film?subtitle:"",Artwork.imdbId);
             long[] times=Policy.times(paused,System.currentTimeMillis(),position,duration,speed);
             long start=times[0],end=times[1];
             String key=status+"\n"+title+"\n"+detail+"\n"+image+"\n"+duration+"@"+speed;
@@ -276,7 +293,8 @@ public class Listener extends NotificationListenerService {
                 lastSession=chosen.getSessionToken();
                 delivery.clear();
             }
-            dispatch(key,title,detail,image,start,end,now);
-        } catch(RuntimeException e){reset("Session unavailable • "+e.getClass().getSimpleName());}
+            dispatch(key+"\n"+link,title,detail,image,link,start,end,now);
+        } catch(SecurityException e){reset("Playback access unavailable");}
+        catch(RuntimeException e){waiting("Session unavailable • "+e.getClass().getSimpleName());}
     }
 }

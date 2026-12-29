@@ -23,7 +23,7 @@ final class Posters {
                 "https://v3-cinemeta.strem.io/catalog/movie/top/search="+query+".json";
             try{
                 JSONArray rows=new JSONObject(source.read(endpoint)).getJSONArray(imdb?"d":"metas");
-                String found="",matched="";
+                String found="",matched="",matchId="";
                 for(int i=0;i<rows.length();i++){
                     JSONObject r=rows.optJSONObject(i);
                     if(r==null || !key.equalsIgnoreCase(Policy.filmKey(r.optString(imdb?"l":"name"))))continue;
@@ -32,14 +32,14 @@ final class Posters {
                     if(!y.matches("(19|20)[0-9]{2}"))y=r.optString("releaseInfo","").replaceFirst("^([0-9]{4}).*","$1");
                     if(!y.matches("(19|20)[0-9]{2}") || (!year.isEmpty() && !year.equals(y)))continue;
                     if(!matched.isEmpty() && !matched.equals(y))return "";
-                    matched=y;
+                    matched=y;matchId=id(r.optString("id"));
                     JSONObject image=r.optJSONObject("i");
                     String url=imdb?(image==null?"":image.optString("imageUrl","")):r.optString("poster","");
                     if(url.matches("https://(images[.]metahub[.]space|image[.]tmdb[.]org|m[.]media-amazon[.]com)/[A-Za-z0-9_./@-]+"))
                         found=url;
                     else if(!id(r.optString("id")).isEmpty())found=poster(id(r.optString("id")));
                 }
-                if(!found.isEmpty()){release[0]=matched;return found;}
+                if(!found.isEmpty()){release[0]=matched;if(release.length>1)release[1]=matchId;return found;}
             }catch(Exception e){failure=e;}
         }
         if(failure!=null)throw failure;

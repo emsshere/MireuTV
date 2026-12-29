@@ -7,7 +7,7 @@ import java.util.Random;
 
 /** Small, resolution independent line icons. */
 final class Glyph extends View {
-    static final int MARK=0,SIGNAL=1,MIX=2,USER=3,NEXT=4,IMAGE=5,TEXT=6,BELL=7,SPARK=8,LOCK=9;
+    static final int MARK=0,SIGNAL=1,MIX=2,USER=3,NEXT=4,IMAGE=5,TEXT=6,BELL=7,SPARK=8,LOCK=9,APPS=10;
     final int kind;
     int ink;
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -22,6 +22,9 @@ final class Glyph extends View {
         c.scale(getWidth()/24f,getHeight()/24f);
         p.setColor(ink);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);path.reset();
         switch(kind){
+        case APPS:
+            for(int x:new int[]{3,14})for(int y:new int[]{3,14})c.drawRoundRect(x,y,x+7,y+7,2,2,p);
+            break;
         case MARK:
             p.setStyle(Paint.Style.FILL);
             path.moveTo(3,5);path.quadTo(3,3,5,4);path.lineTo(15,10.5f);

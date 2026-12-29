@@ -13,22 +13,24 @@ final class Artwork {
     private static int version;
     private static String key="", url="";
     private static long retry;
+    static String imdbId="";
     static String status="", year="";
+    private static final android.util.LruCache<String,String> ids=new android.util.LruCache<>(12);
     private static final android.util.LruCache<String,String> years=new android.util.LruCache<>(12);
 
     private static final android.util.LruCache<String,String> recent=new android.util.LruCache<>(12);
-    static void forget(){reset();recent.evictAll();years.evictAll();}
+    static void forget(){reset();recent.evictAll();years.evictAll();ids.evictAll();}
     static void reset(){
         version++;
         if(job!=null) job.cancel(true);
         job=null;
-        key=url=status=year="";
+        imdbId=key=url=status=year="";
         retry=0;
     }
     static String get(String title,String subtitle,String mediaId){
         String imdb=Posters.id(mediaId);
         if(!imdb.isEmpty()){
-            if(!key.equals(imdb)){reset();key=imdb;status="Player poster";}
+            if(!key.equals(imdb)){reset();key=imdb;imdbId=imdb;status="Player poster";}
             return Posters.poster(imdb);
         }
         String next=title+"\n"+subtitle;
@@ -38,13 +40,13 @@ final class Artwork {
         String cached=recent.get(key);
         if(cached!=null){
             status="Artwork found";retry=Long.MAX_VALUE;
-            String y=years.get(next);year=y==null?"":y;url=cached;return url;
+            String id=ids.get(next);imdbId=id==null?"":id;String y=years.get(next);year=y==null?"":y;url=cached;return url;
         }
         int ticket=version;
         retry=Long.MAX_VALUE;
         status="Looking for artwork…";
         job=worker.submit(()->{
-            String[] release={""}; String found="",error="";
+            String[] release={"",""}; String found="",error="";
             try {found=lookup(title,subtitle,release);}
             catch(HttpError e){error="Artwork service • HTTP "+e.code;}
             catch(IOException e){error="Artwork network error";}
@@ -53,9 +55,9 @@ final class Artwork {
             final String image=found;
             main.post(()->{
                 if(ticket!=version) return;
-                url=image;year=release[0];if(!year.isEmpty()) Listener.wake();
+                url=image;year=release[0];imdbId=release[1];if(!year.isEmpty()) Listener.wake();
                 if(!image.isEmpty()){
-                    recent.put(next,image);years.put(next,year);
+                    recent.put(next,image);years.put(next,year);ids.put(next,imdbId);
                     Listener.wake();
                 }
                 status=!failure.isEmpty()?failure+" • retrying in 1 min":image.isEmpty()?"No artwork match • sharing text only":"Artwork found";
@@ -95,7 +97,7 @@ final class Artwork {
         String query=URLEncoder.encode(title,"UTF-8").replace("+","%20");
         if(!subtitle.isEmpty()){
             String year=raw.equals(title)?"":raw.substring(raw.length()-5,raw.length()-1);
-            return SeriesArt.lookup(title,year,subtitle,Artwork::read);
+            return SeriesArt.lookup(title,year,subtitle,Artwork::read,release);
         }
         return Posters.find(title,raw.equals(title)?"":Policy.movieYear(raw),query,release,Artwork::read);
     }

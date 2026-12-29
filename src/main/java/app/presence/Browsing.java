@@ -46,7 +46,7 @@ final class Browsing {
             int ticket=generation;
             // Include the previous foreground transition even when there are
             // no recent touches. BrowseState deduplicates replayed timestamps.
-            long from=through==0?now-60000:Math.max(now-120000,through-35000);
+            long from=through==0?now-300000:Math.max(now-300000,through-60000);
             Context app=context.getApplicationContext();
             worker.execute(()->{
                 Sample sample=read(app,from,now);
@@ -85,7 +85,8 @@ final class Browsing {
                 int type=e.getEventType();
                 if(type==UsageEvents.Event.USER_INTERACTION && Policy.allowed(e.getPackageName()))
                     sample.input=Math.max(sample.input,e.getTimeStamp());
-                else if(type==UsageEvents.Event.MOVE_TO_FOREGROUND)
+                else if(type==UsageEvents.Event.MOVE_TO_FOREGROUND &&
+                        !"com.android.systemui".equals(e.getPackageName()))
                     sample.consider(e.getTimeStamp(),BrowseState.signal(BrowseState.NONE,
                         Policy.allowed(e.getPackageName()),true));
                 else if(type==UsageEvents.Event.SCREEN_NON_INTERACTIVE || type==UsageEvents.Event.KEYGUARD_SHOWN)

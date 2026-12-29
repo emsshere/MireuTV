@@ -123,7 +123,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_app_presence_Bridge_identity(JNIEnv* e
     return failed?nullptr:env->NewStringUTF("");
 }
 extern "C" JNIEXPORT void JNICALL Java_app_presence_Bridge_publish(
-    JNIEnv* env,jclass,jbyteArray name,jbyteArray subtitle,jbyteArray image,jlong start,jlong end){
+    JNIEnv* env,jclass,jbyteArray name,jbyteArray subtitle,jbyteArray image,jbyteArray link,jlong start,jlong end){
     auto seq=++generation;
     if(!verified()){result=-1;return;}
     result=0;
@@ -133,6 +133,14 @@ extern "C" JNIEXPORT void JNICALL Java_app_presence_Bridge_publish(
     activity.SetName("MireuTV");
     if(title.size()<2) title="Watching "+title;
     activity.SetDetails(title);
+    auto destination=bytes(env,link);
+    const bool project=destination=="https://github.com/emsshere/MireuTV";
+    if(project || destination.rfind("https://www.imdb.com/",0)==0){
+        discordpp::ActivityButton button;
+        button.SetLabel(project ? "🐉 Get MireuTV" : "👀 FindIt");
+        button.SetUrl(destination);
+        activity.AddButton(button);
+    }
     if(state.size()>=2 && state!=title) activity.SetState(state);
     if(!url.empty()){
         discordpp::ActivityAssets assets;

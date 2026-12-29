@@ -10,5 +10,5 @@ class Bridge {
     static void disconnect(){} 
     static void init(android.app.Activity activity){}
     static void clear(){}
-    static void send(String title,String sub,String image,long start,long end){}
+    static void send(String title,String sub,String image,String link,long start,long end){}
 }

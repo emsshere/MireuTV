@@ -20,7 +20,7 @@ final class SeriesArt {
         }
         return "";
     }
-    static String lookup(String title,String year,String subtitle,Source source) throws Exception {
+    static String lookup(String title,String year,String subtitle,Source source,String... release) throws Exception {
         int[] ep=Policy.episode(subtitle);
         String wanted=ep==null?"":key(subtitle.replaceFirst("^\\D*\\d+\\D+\\d+",""));
         String[] parts=title.split("[:：]|\\s+[–—-]\\s+",2);
@@ -45,7 +45,7 @@ final class SeriesArt {
             }
             if(!exact.isEmpty() || shows.size()>=2) break;
         }
-        String best="";
+        String best="",selected="";
         int score=-1,checked=0;
         boolean tied=false;
         Exception issue=null;
@@ -69,10 +69,13 @@ final class SeriesArt {
                     issue=e;
                 }catch(Exception e){issue=e;}
             }
-            if(rank>score){best=url;score=rank;tied=false;}
+            if(rank>score){JSONObject external=show.optJSONObject("externals");
+                selected=external==null?"":Posters.id(external.optString("imdb"));
+                best=url;score=rank;tied=false;}
             else if(rank==score) tied=true;
         }
         if((tied || best.isEmpty()) && issue!=null) throw issue;
+        if(!tied && release.length>1)release[1]=selected;
         return tied?"":best;
     }
 }
