@@ -44,7 +44,7 @@ public class Listener extends NotificationListenerService {
         public void run(){
             if(active!=Listener.this) return;
             check();
-            main.postDelayed(this,enabled?(browseCard?1000:2000):4000);
+            main.postDelayed(this,enabled?(browseCard || Policy.mode==Policy.AUTO?1000:2000):4000);
         }
     };
     private boolean queued;
@@ -165,9 +165,10 @@ public class Listener extends NotificationListenerService {
             else reset(message);
         }
     }
-    static void selectPlayer(boolean stremio){
-        if(enabled || Policy.stremio==stremio)return;
-        Policy.stremio=stremio;
+    static void selectPlayer(int mode){
+        if(enabled || Policy.mode==mode)return;
+        Policy.mode=mode;
+        Policy.owner=mode==Policy.AUTO?Policy.UNKNOWN:mode;
         if(active!=null){
             active.watch(null);
             active.browsing.reset();
@@ -208,7 +209,7 @@ public class Listener extends NotificationListenerService {
         boolean away=browsing.state.afk(now);
         status=away?"AFK":"Browsing";
         String line=browseLine=away?"AFK":Browsing.LINES[Browsing.line(this)];
-        dispatch("browse/"+line,"Browsing "+Policy.source(),line,Policy.stremio?Browsing.STREMIO:Browsing.ICON,
+        dispatch("browse/"+line,"Browsing "+Policy.source(),line,Policy.owner==Policy.STREMIO?Browsing.STREMIO:Browsing.ICON,
             "https://github.com/emsshere/MireuTV",start,0,now);
         long threshold=browsing.state.untilAfk(now);
         if(threshold>0 && threshold<1000)main.postDelayed(due,threshold);
@@ -238,12 +239,38 @@ public class Listener extends NotificationListenerService {
             }
             MediaSessionManager manager=getSystemService(MediaSessionManager.class);
             MediaController chosen=null;
+            boolean auto=Policy.mode==Policy.AUTO;
+            if(auto && (!getSystemService(PowerManager.class).isInteractive() ||
+                    getSystemService(android.app.KeyguardManager.class).isKeyguardLocked())){
+                watch(null);Policy.owner=Policy.UNKNOWN;reset("TV inactive");return;
+            }
+            int front=canBrowse?browsing.front:Policy.UNKNOWN;
+            int best=0;
             for(MediaController c:manager.getActiveSessions(new ComponentName(this,Listener.class))){
                 if(!Policy.allowed(c.getPackageName())) continue;
+                if(auto){
+                    PlaybackState state=c.getPlaybackState();
+                    if(state==null)continue;
+                    int value=state.getState();
+                    int rank=Policy.rank(Policy.player(c.getPackageName()),front,
+                        value==PlaybackState.STATE_PLAYING,value==PlaybackState.STATE_PAUSED,
+                        value==PlaybackState.STATE_BUFFERING || value==PlaybackState.STATE_CONNECTING);
+                    if(rank>best){best=rank;chosen=c;}
+                    continue;
+                }
                 if(chosen==null) chosen=c;
                 PlaybackState p=c.getPlaybackState();
                 if(p!=null && p.getState()==PlaybackState.STATE_PAUSED) chosen=c;
                 if(p!=null && p.getState()==PlaybackState.STATE_PLAYING){chosen=c;break;}
+            }
+            if(auto){
+                int next=chosen==null?front:Policy.player(chosen.getPackageName());
+                if(next!=Policy.owner){
+                    watch(null);
+                    reset("Switching player");
+                    Policy.owner=next;
+                }
+                canBrowse=front>=0 && next==front;
             }
             watch(chosen);
             if(chosen==null){idle("Waiting for "+Policy.source());return;}

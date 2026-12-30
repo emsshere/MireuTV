@@ -8,8 +8,8 @@ android {
         applicationId 'app.presence.tv'
         minSdk 28
         targetSdk 35
-        versionCode 30
-        versionName '0.7.9-tv.1'
+        versionCode 31
+        versionName '0.7.10-tv.auto1'
         if (rpc) {
             ndk { abiFilters 'arm64-v8a'
                 if (project.hasProperty('tvArm32')) { abiFilters 'armeabi-v7a' }

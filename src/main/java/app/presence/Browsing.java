@@ -28,9 +28,10 @@ final class Browsing {
     final BrowseState state=new BrowseState();
     private long through,lastPoll,lastEvent=-1,lastInput=-1;
     private int generation;
+    int front=Policy.UNKNOWN;
     private boolean pending;
     void reset(){
-        generation++;pending=false;through=lastPoll=0;lastEvent=lastInput=-1;state.reset();
+        front=Policy.UNKNOWN;generation++;pending=false;through=lastPoll=0;lastEvent=lastInput=-1;state.reset();
     }
     boolean poll(Context context){
         if(!enabled(context) || !granted(context)
@@ -56,6 +57,10 @@ final class Browsing {
                     if(sample==null)return; // No usable answer. Keep the last successful cursor.
                     through=now;
                     boolean changed=sample.time>lastEvent || sample.input>lastInput;
+                    if(sample.time>lastEvent){
+                        if(Policy.mode==Policy.AUTO && front!=sample.player)state.playback();
+                        front=sample.player;
+                    }
                     lastEvent=Math.max(lastEvent,sample.time);
                     lastInput=Math.max(lastInput,sample.input);
                     state.sampled(sample.signal,sample.time,elapsed);
@@ -68,9 +73,9 @@ final class Browsing {
     }
     private static final class Sample {
         long time=-1,input=-1;
-        int signal;
-        void consider(long when,int value){
-            if(value!=BrowseState.NONE && when>=time){signal=value;time=when;}
+        int signal,player=Policy.UNKNOWN;
+        void consider(long when,int value,int id){
+            if(value!=BrowseState.NONE && when>=time){player=id;signal=value;time=when;}
         }
     }
     // Activity resume/pause use the same event values on Android 9 and Android 10+.
@@ -88,9 +93,9 @@ final class Browsing {
                 else if(type==UsageEvents.Event.MOVE_TO_FOREGROUND &&
                         !"com.android.systemui".equals(e.getPackageName()))
                     sample.consider(e.getTimeStamp(),BrowseState.signal(BrowseState.NONE,
-                        Policy.allowed(e.getPackageName()),true));
+                        Policy.allowed(e.getPackageName()),true),Policy.player(e.getPackageName()));
                 else if(type==UsageEvents.Event.SCREEN_NON_INTERACTIVE || type==UsageEvents.Event.KEYGUARD_SHOWN)
-                    sample.consider(e.getTimeStamp(),BrowseState.LOCKED);
+                    sample.consider(e.getTimeStamp(),BrowseState.LOCKED,Policy.OTHER);
             }
             return sample;
         }catch(RuntimeException unavailable){return null;}

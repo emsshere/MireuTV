@@ -31,8 +31,8 @@ public class Main extends Activity {
     ImageView cover;
     ProgressBar bar;
     ImageView logo;
-    LinearLayout[] players=new LinearLayout[2];
-    TextView[] selection=new TextView[2];
+    LinearLayout[] players=new LinearLayout[3];
+    TextView[] selection=new TextView[3];
     Dusk sky;
     LinearLayout devices;
     Button helper;
@@ -184,33 +184,33 @@ public class Main extends Activity {
     void dashboard(){
         LinearLayout home=pages[0];
         label(home,"Welcome",30,WHITE,true,4);
-        label(home,"Choose an app to share on Discord.",16,SOFT,false,5);
+        label(home,"Choose a player or automatically switch between both.",16,SOFT,false,5);
         devices=box(true);devices.setGravity(Gravity.CENTER);devices.setClipChildren(false);
         add(home,devices,32);
         devices.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int side=Math.min(dp(246),Math.min((r-l-dp(36))/2,Math.max(dp(160),root.getHeight()-dp(165))));
+            int side=Math.min(dp(246),Math.min((r-l-dp(52))/3,Math.max(dp(160),root.getHeight()-dp(165))));
             if(side<=0)return;
             for(LinearLayout tile:players){
                 ViewGroup.LayoutParams lp=tile.getLayoutParams();
                 if(lp.width!=side){lp.width=lp.height=side;tile.setLayoutParams(lp);}
             }
         });
-        for(int i=0;i<2;i++){
+        for(int i=0;i<players.length;i++){
             int index=i;
-            if(i==1)gap(devices,22);
+            if(i>0)gap(devices,16);
             LinearLayout tile=players[i]=box(false);tile.setGravity(Gravity.CENTER);
             pad(tile,6,8);put(devices,tile,196,196,0,0);
             ImageView image=new ImageView(this);
-            image.setImageResource(i==0?R.drawable.app_nuvio:R.drawable.app_stremio);
-            put(tile,image,84,84,0,0);
-            put(tile,text(i==0?"Nuvio":"Stremio",21,WHITE,true),-2,-2,0,12);
+            image.setImageResource(i==2?R.drawable.mireu:i==0?R.drawable.app_nuvio:R.drawable.app_stremio);
+            put(tile,image,64,64,0,0);
+            put(tile,text(Policy.label(i),21,WHITE,true),-2,-2,0,12);
             selection[i]=text("",13,MINT,true);put(tile,selection[i],-2,-2,0,5);
             tile.setOnFocusChangeListener((v,focus)->{
                 float zoom=focus && animate()?1.02f:1f;
                 v.animate().scaleX(zoom).scaleY(zoom).setDuration(animate()?150:0).start();
             });
             tile.setOnClickListener(v->{
-                if(Policy.stremio==(index==1)){openActivity();return;}
+                if(Policy.mode==index){openActivity();return;}
                 if(Listener.enabled){
                     new AlertDialog.Builder(this).setTitle("Switch player?")
                         .setMessage("This stops Discord sharing. Start sharing again for the new player when ready.")
@@ -263,18 +263,18 @@ public class Main extends Activity {
         (toggle.getVisibility()==View.VISIBLE?toggle:step).requestFocus();
     }
     void markPlayer(){
-        for(int i=0;i<2;i++){
-            boolean here=Policy.stremio==(i==1);
+        for(int i=0;i<players.length;i++){
+            boolean here=Policy.mode==i;
             touch(players[i],here?0xff2b2247:PANEL,16,here?LILAC:LINE);
             players[i].setSelected(here);
             selection[i].setTextColor(here?LILAC:SOFT);
-            selection[i].setText(here?"✓  Selected":"Movies & series");
-            players[i].setContentDescription((i==0?"Nuvio":"Stremio")+(here?", selected":""));
+            selection[i].setText(here?"✓  Selected":i==2?"Nuvio + Stremio":"Movies & series");
+            players[i].setContentDescription((Policy.label(i))+(here?", selected":""));
         }
     }
     void choosePlayer(int index){
-        Listener.selectPlayer(index==1);
-        getPreferences(MODE_PRIVATE).edit().putBoolean("stremio",Policy.stremio).apply();
+        Listener.selectPlayer(index);
+        getPreferences(MODE_PRIVATE).edit().putInt("playerMode",index).apply();
         markPlayer();openActivity();
     }
     void chooseSky(int choice){
@@ -446,7 +446,7 @@ public class Main extends Activity {
         section(l,"PLAYBACK ACCESS");
         LinearLayout a=card(l,10);
         access=label(a,"",16,WHITE,true,0);
-        label(a,"Android grants broad notification access. MireuTV checks media sessions only for the selected player and ignores notification text.",14,SOFT,false,9);
+        label(a,"Android grants broad notification access. MireuTV checks media sessions only for your selected apps and ignores notification text.",14,SOFT,false,9);
         settings=button(a,"Manage notification access",0xff273449,MINT,14);
         label(l,"MireuTV   /   0.7.9-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
         if(!Bridge.available){c.setVisibility(View.GONE);}
@@ -484,7 +484,7 @@ public class Main extends Activity {
         elapsed.setText(clock(pos));remaining.setText(total>0?"−"+clock(Math.max(0,total-pos)):"–:––");
         String message=Listener.result;
         if(live && !linked && Bridge.busy)message="Reconnecting to Discord…";
-        else if(!live && !connected)message="Android grants broad notification access. This app checks only the selected player and ignores notification text.";
+        else if(!live && !connected)message="Android grants broad notification access. This app checks only your selected apps and ignores notification text.";
         else if(!live && !linked && !Bridge.busy && message.startsWith("Private"))message="Select Link to authorize your Discord account.";
         else if(!live && ready && (message.startsWith("Private") || message.startsWith("Connected")))
             message="Share playback, episode details and a FindIt link. Titles are sent to artwork providers.";
@@ -518,7 +518,7 @@ public class Main extends Activity {
     final Runnable refresh=new Runnable(){public void run(){render();h.postDelayed(this,750);}};
     public void onCreate(Bundle b){
         super.onCreate(b);
-        Listener.selectPlayer(getPreferences(MODE_PRIVATE).getBoolean("stremio",false));
+        Listener.selectPlayer(getPreferences(MODE_PRIVATE).getInt("playerMode",getPreferences(MODE_PRIVATE).getBoolean("stremio",false)?1:0));
         BG=getPreferences(MODE_PRIVATE).getBoolean("oled",false)?Color.BLACK:0xff0a0e19;
         shell();dashboard();preferences();account();
         settings.setOnClickListener(v->shieldSetup());
@@ -561,7 +561,7 @@ public class Main extends Activity {
             });
         }
         select(b==null?0:b.getInt("page",0),false);
-        if(page==0)players[Policy.stremio?1:0].requestFocus();
+        if(page==0)players[Policy.mode].requestFocus();
         else tabs[page].requestFocus();
         if(b==null && animate()){
             FrameLayout overlay=new FrameLayout(this);

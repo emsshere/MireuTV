@@ -23,7 +23,7 @@ public final class RemoteActivity extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(!connected || !Listener.enabled || Listener.active==null)return;
         CharSequence pkg=event.getPackageName();
-        if(pkg==null || !Policy.allowed(pkg.toString()))return;
+        if(pkg==null || Policy.player(pkg.toString())<0 || Policy.player(pkg.toString())!=Policy.owner)return;
         switch(event.getEventType()){
             case AccessibilityEvent.TYPE_VIEW_CLICKED:
             case AccessibilityEvent.TYPE_VIEW_FOCUSED:
