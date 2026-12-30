@@ -40,7 +40,7 @@ Press play on your TV and your Discord profile shows the cover, title and playba
 
 ## On your TV
 
-Choose a player with your remote. MireuTV follows that app’s built-in player while you watch. Open **Activity** to preview your card or select **Stop sharing** to clear it.
+This branch adds **Auto Detect** alongside Nuvio and Stremio. Choose it on **Apps**, then select **Share on Discord** once. Switching modes while sharing asks you to stop first. Use either app’s built-in player. Open **Activity** to preview your card or select **Stop sharing** to clear it.
 
 ![MireuTV Apps screen with Nuvio selected and Stremio available](docs/showcase/apps.png)
 
@@ -66,7 +66,7 @@ Choose a player with your remote. MireuTV follows that app’s built-in player w
 
 <p align="center"><img src="docs/showcase/access.png" width="680" alt="Account screen showing Playback ready and Check playback access"></p>
 
-Android grants broad notification access. MireuTV checks media sessions for your selected player and ignores notification text.
+Android grants broad notification access. MireuTV checks media sessions for the selected app or both supported apps in Auto Detect and ignores notification text.
 
 </details>
 
@@ -77,6 +77,17 @@ Android grants broad notification access. MireuTV checks media sessions for your
 Starting with 0.7.9-tv.1, MireuTV checks GitHub for stable releases when you open it and periodically in the background. Choose **Info** for release notes, **Update** to download, or **Later** to hide that version. You can always check again under **Settings → System → Check for updates**.
 
 If Android asks, allow installs from MireuTV and press Back. MireuTV checks the APK checksum, package, version and signing certificate before Android asks you to confirm installation. Reopen MireuTV after updating.
+
+## Testing Auto Detect on SHIELD
+
+For the full test, enable **Settings → Browsing status** and grant usage access. With a fresh foreground reading, only the app on screen can supply a card.
+
+1. Open Nuvio, start a movie and pause it. Check the title, poster and paused time.
+2. Open Stremio without stopping sharing. Check that Browsing Stremio replaces the paused movie. Start an episode and check its season, episode and artwork.
+3. Press Home. Confirm the card clears and sharing stays on. Repeat in reverse, including a quick switch while a poster is loading.
+4. Stop sharing and confirm that opening either player leaves Discord clear.
+
+With browsing disabled or usage access unavailable, Auto Detect relies on media sessions. Playback can take over from a paused session. If both report playing, the current player keeps priority. A lingering session may keep its card after Home. Manual modes still limit detection to a single player.
 
 ## Browsing and privacy
 
