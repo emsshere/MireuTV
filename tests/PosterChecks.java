@@ -15,6 +15,9 @@ class PosterChecks {
             Posters.movie("tt0087363",url->"{'meta':{'id':'tt1234567'}}");
             throw new AssertionError("Mismatched movie");
         }catch(java.io.IOException expected){}
+        assert Recovery.delay(0)==3000;
+        assert Recovery.delay(3)==24000;
+        assert Recovery.delay(1000)==300000;
         PlaybackMemory memory=new PlaybackMemory();
         memory.update("Midnight Diner","S01E02","tt1234567",1477000,551000,false,1000);
         memory.update("Midnight Diner","S01E02","tt1234567",1477000,551000,true,2000);

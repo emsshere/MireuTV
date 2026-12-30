@@ -3,10 +3,43 @@ package app.presence;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.net.*;
 
 public final class Sharing extends Service {
     private static final String CHANNEL="sharing", STOP="app.presence.STOP";
     private static Sharing current;
+
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private boolean online;
+    static void restoreListener(){
+        if(current!=null)Listener.retryListener(current);
+    }
+    private void resume(String reason){
+        if(current!=this || !Listener.enabled)return;
+        android.util.Log.i("MireuRecovery",reason);
+        restoreListener();
+        Bridge.resumeConnection();
+        Listener.wake();
+    }
+    private final BroadcastReceiver screen=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent intent){
+            if(Intent.ACTION_SCREEN_ON.equals(intent.getAction()))resume("Screen on");
+        }
+    };
+    private final ConnectivityManager.NetworkCallback network=new ConnectivityManager.NetworkCallback(){
+        public void onLost(Network n){online=false;}
+        public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){
+            boolean valid=caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            if(valid && !online)resume("Network available");
+            online=valid;
+        }
+    };
+    public void onCreate(){
+        super.onCreate();
+        registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_ON));
+        try{getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(network,main);}
+        catch(RuntimeException ignored){android.util.Log.w("MireuRecovery","Using timed retries");}
+    }
 
     static boolean notificationBlocked(Activity a){
         NotificationManager nm=a.getSystemService(NotificationManager.class);
@@ -62,6 +95,9 @@ public final class Sharing extends Service {
     // Removing the UI task leaves this foreground service and the linked session running.
     public void onDestroy(){
         if(current==this){current=null;Listener.stopSharing();}
+        unregisterReceiver(screen);
+        try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(network);}
+        catch(RuntimeException ignored){}
         super.onDestroy();
     }
 }

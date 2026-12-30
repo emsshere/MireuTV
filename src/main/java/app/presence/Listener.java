@@ -22,11 +22,24 @@ public class Listener extends NotificationListenerService {
     private MediaSession.Token lastSession;
     private final Delivery delivery=new Delivery();
     private MediaController watching;
+    private boolean wasPlaying;
     private long transientSince=-1;
     private static final Handler lifecycle=new Handler(Looper.getMainLooper());
-    private static final Runnable expire=()->{
-        if(active==null && enabled){stopSharing();result="Playback access lost • reopen the app";}
-    };
+    private static final Runnable expire=()->Sharing.restoreListener();
+    static void retryListener(android.content.Context context){
+        if(active!=null || !enabled)return;
+        lifecycle.removeCallbacks(expire);
+        ComponentName name=new ComponentName(context,Listener.class);
+        try{
+            if(!context.getSystemService(android.app.NotificationManager.class).isNotificationListenerAccessGranted(name)){
+                stopSharing();result="Playback access revoked • sharing stopped";return;
+            }
+            requestRebind(name);
+        }catch(RuntimeException ignored){}
+        result="Restoring playback access…";
+        android.util.Log.i("MireuRecovery","Waiting for playback listener");
+        lifecycle.postDelayed(expire,30000);
+    }
     private final Runnable tick=new Runnable(){
         public void run(){
             if(active!=Listener.this) return;
@@ -52,15 +65,24 @@ public class Listener extends NotificationListenerService {
         Listener l=active;
         if(l!=null && !l.queued){l.queued=true;l.main.postDelayed(l.event,60);}
     }
-    private final MediaSessionManager.OnActiveSessionsChangedListener sessions=list->wake();
+    private final MediaSessionManager.OnActiveSessionsChangedListener sessions=list->{
+        for(MediaController c:list)if(Policy.allowed(c.getPackageName())){
+            Bridge.resumeConnection();break;
+        }
+        wake();
+    };
     private final MediaController.Callback changes=new MediaController.Callback(){
-        public void onPlaybackStateChanged(PlaybackState p){wake();}
+        public void onPlaybackStateChanged(PlaybackState p){
+            if(p!=null && p.getState()==PlaybackState.STATE_PLAYING && !wasPlaying)Bridge.resumeConnection();
+            wasPlaying=p!=null && p.getState()==PlaybackState.STATE_PLAYING;
+            wake();
+        }
         public void onMetadataChanged(MediaMetadata m){wake();}
         public void onSessionDestroyed(){watch(null);wake();}
     };
     private void watch(MediaController next){
         if(watching!=null && next!=null && watching.getSessionToken().equals(next.getSessionToken())) return;
-        memory.clear();
+        memory.clear();wasPlaying=false;
         if(watching!=null){
             try{watching.unregisterCallback(changes);}catch(RuntimeException ignored){}
             watching=null;
@@ -72,6 +94,7 @@ public class Listener extends NotificationListenerService {
     public void onListenerConnected(){
         lifecycle.removeCallbacks(expire);
         active=this;
+        if(enabled)Bridge.resumeConnection();
         try{
             MediaSessionManager m=getSystemService(MediaSessionManager.class);
             m.removeOnActiveSessionsChangedListener(sessions);
@@ -91,13 +114,10 @@ public class Listener extends NotificationListenerService {
         browsing.reset();
         active=null;
         reset("Playback listener disconnected");
+        if(enabled){retryListener(this);return;}
         ComponentName name=new ComponentName(this,Listener.class);
         try{
             if(getSystemService(android.app.NotificationManager.class).isNotificationListenerAccessGranted(name)){
-                if(enabled){
-                    lifecycle.postDelayed(expire,20000);
-                    result="Restoring playback access…";
-                }
                 requestRebind(name);
                 return;
             }
@@ -116,6 +136,7 @@ public class Listener extends NotificationListenerService {
         }
     }
     static void stopSharing() {
+        if(enabled)Bridge.cancelRetry();
         enabled=false;
         lifecycle.removeCallbacks(expire);
         if(active!=null){active.browsing.reset();active.clearCard();}

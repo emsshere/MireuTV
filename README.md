@@ -70,6 +70,14 @@ Android grants broad notification access. MireuTV checks media sessions for your
 
 </details>
 
+## Updates
+
+**Already on an older version?** Install [MireuTV.apk](https://github.com/emsshere/MireuTV/releases/latest/download/MireuTV.apk) over your existing app once to get the updater.
+
+Starting with 0.7.9-tv.1, MireuTV checks GitHub for stable releases when you open it and periodically in the background. Choose **Info** for release notes, **Update** to download, or **Later** to hide that version. You can always check again under **Settings → System → Check for updates**.
+
+If Android asks, allow installs from MireuTV and press Back. MireuTV checks the APK checksum, package, version and signing certificate before Android asks you to confirm installation. Reopen MireuTV after updating.
+
 ## Browsing and privacy
 
 Turn on **Browsing status** and grant usage access to show a general message while you choose something. The **🐉 Get MireuTV** button links to this project until playback starts.

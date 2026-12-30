@@ -1,4 +1,4 @@
-# MireuTV 0.7.7-tv.1
+# MireuTV 0.7.9-tv.1
 
 Build the Android TV preview with JDK 17, Gradle 8.11.1 and Android SDK 35 using `gradle assembleDebug`. Preview mode omits Discord connectivity.
 

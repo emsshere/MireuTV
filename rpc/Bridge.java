@@ -21,7 +21,27 @@ final class Bridge {
     private static native void publish(byte[] title,byte[] subtitle,byte[] image,byte[] link,long start,long end);
     private static native int pump();
     private static native void remove();
-    private static final Runnable retry=()->startSaved();
+    private static boolean waiting;
+    private static long lastAttempt=-60000;
+    private static final Runnable retry=()->{
+        if(!waiting)return;
+        waiting=false;
+        if(account.isEmpty() && saved && !storageError)startSaved();
+    };
+    static void cancelRetry(){
+        handler.removeCallbacks(retry);
+        waiting=false;
+    }
+    static void resumeConnection(){
+        if(!Listener.enabled || !saved || storageError || !running)return;
+        if(waiting){
+            long delay=Math.max(0,lastAttempt+3000-SystemClock.elapsedRealtime());
+            handler.removeCallbacks(retry);
+            handler.postDelayed(retry,delay);
+        }else if(!account.isEmpty()){
+            Listener.wake();
+        }
+    }
     private static final Runnable callbacks=new Runnable(){
         public void run(){
             int status=pump();
@@ -50,10 +70,14 @@ final class Bridge {
                 }
                 if(who==null || now>=deadline){
                     logout();
-                    if(saved && !storageError && retries<3){
-                        busy=true;
-                        Listener.result="Retrying saved account…";
-                        handler.postDelayed(retry,3000L << (2*retries++));
+                    if(saved && !storageError && (Listener.enabled || retries<3)){
+                        long delay=Recovery.delay(retries);
+                        retries=Math.min(8,retries+1);
+                        waiting=true;
+                        busy=!Listener.enabled;
+                        Listener.result="Discord offline • retrying in "+delay/1000+"s";
+                        android.util.Log.i("MireuRecovery","Discord unavailable, retry in "+delay/1000+"s");
+                        handler.postDelayed(retry,delay);
                     }else{
                         busy=false;
                         Listener.stopSharing();
@@ -63,6 +87,7 @@ final class Bridge {
                 }
             }else if(busy){
                 account=who;busy=false;retries=0;
+                android.util.Log.i("MireuRecovery","Account verified, sharing="+Listener.enabled);
                 Listener.wake();
                 Listener.result=Listener.enabled?"Reconnected • waiting for playback":"Connected • sharing off";
             }
@@ -108,6 +133,8 @@ final class Bridge {
         }
     }
     private static void startSaved(){
+        cancelRetry();
+        lastAttempt=SystemClock.elapsedRealtime();
         SessionStore.Grant grant;
         try{grant=store.load();}
         catch(Exception e){
@@ -142,7 +169,7 @@ final class Bridge {
     static void close(){
         Listener.stopSharing();
         handler.removeCallbacks(callbacks);
-        handler.removeCallbacks(retry);
+        cancelRetry();
         busy=false;account="";
         if(ready) logout();
         running=false;

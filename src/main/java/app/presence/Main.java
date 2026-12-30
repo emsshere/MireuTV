@@ -131,6 +131,7 @@ public class Main extends Activity {
         if(transition && animate())enter(scrolls[which],0,6);
     }
     @Override public void onBackPressed(){if(page!=0){select(0,true);tabs[0].requestFocus();}else super.onBackPressed();}
+    Updates updates;
     @SuppressWarnings("deprecation")
     void shell(){
         root=box(true);root.setBackgroundColor(BG);
@@ -150,7 +151,9 @@ public class Main extends Activity {
         head=box(true);add(nav,head,0);
         logo=new ImageView(this);logo.setImageResource(R.drawable.mireu);put(head,logo,40,40,0,0);
         gap(head,6);put(head,text("MireuTV",21,0xffffda8a,true),0,-2,1,0);
-        FrameLayout host=new FrameLayout(this);put(root,host,0,-1,1,0);
+        LinearLayout column=box(false);put(root,column,0,-1,1,0);
+        updates=new Updates(this,column);
+        FrameLayout host=new FrameLayout(this);put(column,host,-1,0,1,0);
         String[] names={"Apps","Activity","Settings","Account"};
         for(int i=0;i<4;i++){
             final int n=i;
@@ -356,6 +359,7 @@ public class Main extends Activity {
         divider(app);
         section(l,"SYSTEM");
         LinearLayout system=card(l,10);
+        button(system,"Check for updates",0xff273449,MINT,0).setOnClickListener(v->updates.check(true));
         LinearLayout notices=row(system,Glyph.BELL,"Notification settings",6);
         notices.setMinimumHeight(dp(48));glyph(notices,Glyph.NEXT,18,SOFT);
         remote(notices);notices.setOnClickListener(v->notificationSettings.performClick());
@@ -444,7 +448,7 @@ public class Main extends Activity {
         access=label(a,"",16,WHITE,true,0);
         label(a,"Android grants broad notification access. MireuTV checks media sessions only for the selected player and ignores notification text.",14,SOFT,false,9);
         settings=button(a,"Manage notification access",0xff273449,MINT,14);
-        label(l,"MireuTV   /   0.7.7-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
+        label(l,"MireuTV   /   0.7.9-tv.1",13,SOFT,false,22).setGravity(Gravity.CENTER);
         if(!Bridge.available){c.setVisibility(View.GONE);}
     }
     String clock(long ms){
@@ -456,7 +460,7 @@ public class Main extends Activity {
         linked=!Bridge.account.isEmpty();connected=Listener.active!=null;
         String username=Bridge.account.split(" \\(",2)[0];
         boolean ready=connected && linked;
-        String flag=live?"Sharing":"Private";
+        String flag=live?(linked && connected?"Sharing":"Retrying"):"Private";
         if(!Bridge.available)flag="Local";
         if(!("●  "+flag).contentEquals(badge.getText())){
             badge.setText("●  "+flag);badge.setTextColor(live?MINT:SOFT);
@@ -479,7 +483,8 @@ public class Main extends Activity {
         bar.setProgress(total>0?(int)(pos*1000/total):0);
         elapsed.setText(clock(pos));remaining.setText(total>0?"−"+clock(Math.max(0,total-pos)):"–:––");
         String message=Listener.result;
-        if(!live && !connected)message="Android grants broad notification access. This app checks only the selected player and ignores notification text.";
+        if(live && !linked && Bridge.busy)message="Reconnecting to Discord…";
+        else if(!live && !connected)message="Android grants broad notification access. This app checks only the selected player and ignores notification text.";
         else if(!live && !linked && !Bridge.busy && message.startsWith("Private"))message="Select Link to authorize your Discord account.";
         else if(!live && ready && (message.startsWith("Private") || message.startsWith("Connected")))
             message="Share playback, episode details and a FindIt link. Titles are sent to artwork providers.";
@@ -619,7 +624,7 @@ public class Main extends Activity {
         updateNotice();
         Listener.active.check();render();
     }
-    protected void onResume(){super.onResume();resumed=true;startIfReady();updateNotice();browseSettings();refresh.run();}
-    protected void onPause(){resumed=false;h.removeCallbacks(refresh);super.onPause();}
-    protected void onDestroy(){if(setupProgress!=null){setupProgress.dismiss();setupProgress=null;}if(isFinishing() && !Listener.enabled)Bridge.close();super.onDestroy();}
+    protected void onResume(){super.onResume();resumed=true;updates.resume();startIfReady();updateNotice();browseSettings();refresh.run();}
+    protected void onPause(){resumed=false;updates.pause();h.removeCallbacks(refresh);super.onPause();}
+    protected void onDestroy(){if(updates!=null)updates.close();if(setupProgress!=null){setupProgress.dismiss();setupProgress=null;}if(isFinishing() && !Listener.enabled)Bridge.close();super.onDestroy();}
 }

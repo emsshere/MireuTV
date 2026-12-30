@@ -5,6 +5,8 @@ class Bridge {
     static boolean recover(){return false;}
     static String note(){return "";}
     static void close(){}
+    static void cancelRetry(){}
+    static void resumeConnection(){}
     static String account="";
     static void connect(){}
     static void disconnect(){} 

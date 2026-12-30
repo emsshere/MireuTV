@@ -1,6 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <queries><package android:name="com.discord"/></queries>
  <application android:allowBackup="false" android:banner="@drawable/tv_banner_mireu" android:label="MireuTV" android:icon="@drawable/mireu" android:theme="@android:style/Theme.Material.NoActionBar">
+  <provider android:name="androidx.core.content.FileProvider" android:authorities="app.presence.tv.updates" android:exported="false" android:grantUriPermissions="true">
+   <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
+  </provider>
+  <service android:name="app.presence.UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
   <activity android:name=".Main" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
   </activity>
