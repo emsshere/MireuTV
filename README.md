@@ -56,7 +56,7 @@ Choose a player with your remote. MireuTV follows that app’s built-in player w
 
 ## Set up on SHIELD
 
-1. **Prepare the TV.** Enable Developer options and turn on **Network debugging**. Sideload Discord and sign in on the TV. A keyboard or the SHIELD remote app can help.
+1. **Prepare the TV.** Enable Developer options and turn on **Network debugging**. Sideload Discord and sign in on the TV. A keyboard or the [SHIELD remote app](https://www.apkmirror.com/apk/nvidia/nvidia-shield-tv-2/) can help.
 2. **Install [MireuTV.apk](https://github.com/emsshere/MireuTV/releases/latest/download/MireuTV.apk).** Open MireuTV and choose Nuvio or Stremio.
 3. **Enable playback access.** Approve the local debugging request once. When Account shows **Playback ready**, turn Network debugging off.
 4. **Link Discord.** Approve the connection, check the account and select **Share on Discord**. Start a movie or episode in the selected app’s internal player. External players are ignored.
