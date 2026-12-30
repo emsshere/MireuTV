@@ -31,8 +31,13 @@ public class Main extends Activity {
     ImageView cover;
     ProgressBar bar;
     ImageView logo;
-    LinearLayout[] players=new LinearLayout[3];
-    TextView[] selection=new TextView[3];
+    static final int[] APP_IDS={Policy.NUVIO,Policy.STREMIO};
+    static final int[] APP_ICONS={R.drawable.app_nuvio,R.drawable.app_stremio};
+    final LinearLayout[] players=new LinearLayout[APP_IDS.length];
+    final TextView[] checks=new TextView[APP_IDS.length];
+    LinearLayout autoRow;
+    Switch autoSwitch;
+    TextView detectionHint;
     Dusk sky;
     LinearLayout devices;
     Button helper;
@@ -183,43 +188,42 @@ public class Main extends Activity {
     }
     void dashboard(){
         LinearLayout home=pages[0];
-        label(home,"Welcome",30,WHITE,true,4);
-        label(home,"Choose a player or automatically switch between both.",16,SOFT,false,5);
-        devices=box(true);devices.setGravity(Gravity.CENTER);devices.setClipChildren(false);
-        add(home,devices,32);
-        devices.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int side=Math.min(dp(246),Math.min((r-l-dp(52))/3,Math.max(dp(160),root.getHeight()-dp(165))));
-            if(side<=0)return;
-            for(LinearLayout tile:players){
-                ViewGroup.LayoutParams lp=tile.getLayoutParams();
-                if(lp.width!=side){lp.width=lp.height=side;tile.setLayoutParams(lp);}
-            }
-        });
-        for(int i=0;i<players.length;i++){
-            int index=i;
-            if(i>0)gap(devices,16);
-            LinearLayout tile=players[i]=box(false);tile.setGravity(Gravity.CENTER);
-            pad(tile,6,8);put(devices,tile,196,196,0,0);
-            ImageView image=new ImageView(this);
-            image.setImageResource(i==2?R.drawable.mireu:i==0?R.drawable.app_nuvio:R.drawable.app_stremio);
-            put(tile,image,64,64,0,0);
-            put(tile,text(Policy.label(i),21,WHITE,true),-2,-2,0,12);
-            selection[i]=text("",13,MINT,true);put(tile,selection[i],-2,-2,0,5);
-            tile.setOnFocusChangeListener((v,focus)->{
-                float zoom=focus && animate()?1.02f:1f;
-                v.animate().scaleX(zoom).scaleY(zoom).setDuration(animate()?150:0).start();
-            });
-            tile.setOnClickListener(v->{
-                if(Policy.mode==index){openActivity();return;}
-                if(Listener.enabled){
-                    new AlertDialog.Builder(this).setTitle("Switch player?")
-                        .setMessage("This stops Discord sharing. Start sharing again for the new player when ready.")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Switch",(dlg,w)->{
-                            Listener.stopSharing();choosePlayer(index);
-                        }).show();
-                }else choosePlayer(index);
-            });
+        if(BG!=Color.BLACK){
+            Drawable dragon=getDrawable(R.drawable.mireu).mutate();
+            dragon.setTint(0xff9f58ff);dragon.setAlpha(32);
+            LayerDrawable backdrop=new LayerDrawable(new Drawable[]{dragon});
+            backdrop.setLayerSize(0,dp(254),dp(254));
+            backdrop.setLayerGravity(0,Gravity.TOP|Gravity.END);
+            scrolls[0].setBackground(backdrop);
         }
+        label(home,"Apps",30,WHITE,true,4);
+        label(home,"Choose how MireuTV detects and shares your media.",16,SOFT,false,5);
+        autoRow=box(true);pad(autoRow,18,14);add(home,autoRow,24);
+        glyph(autoRow,Glyph.SPARK,36,LILAC);gap(autoRow,16);
+        LinearLayout description=box(false);put(autoRow,description,0,-2,1,0);
+        label(description,"Auto Detect",19,WHITE,true,0);
+        label(description,"Automatically switch between supported apps.",14,SOFT,false,4);
+        autoSwitch=new Switch(this);
+        autoSwitch.setShowText(false);autoSwitch.setFocusable(false);autoSwitch.setClickable(false);
+        autoSwitch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        autoSwitch.setThumbTintList(ColorStateList.valueOf(WHITE));
+        autoSwitch.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
+            new int[]{0xff9048ed,0xff535f78}));
+        gap(autoRow,12);put(autoRow,autoSwitch,-2,-2,0,0);
+        autoRow.setOnClickListener(v->requestMode(Policy.mode==Policy.AUTO?lastManual():Policy.AUTO));
+        label(home,"Supported apps",19,WHITE,true,24);
+        devices=box(false);add(home,devices,0);
+        for(int i=0;i<APP_IDS.length;i+=2){
+            LinearLayout pair=box(true);add(devices,pair,12);
+            appCard(pair,i);gap(pair,14);
+            if(i+1<APP_IDS.length)appCard(pair,i+1);
+            else put(pair,new Space(this),0,1,1,0);
+        }
+        LinearLayout info=box(true);pad(info,16,14);add(home,info,20);
+        info.setBackground(shape(0xcc211939,16,0xff463364));
+        TextView symbol=text("i",15,LILAC,true);symbol.setGravity(Gravity.CENTER);
+        symbol.setBackground(shape(Color.TRANSPARENT,14,LILAC));put(info,symbol,24,24,0,0);gap(info,12);
+        detectionHint=text("",14,WHITE,false);put(info,detectionHint,0,-2,1,0);
         markPlayer();
         home=pages[1];
         label(home,"Activity",28,WHITE,true,4);
@@ -262,19 +266,55 @@ public class Main extends Activity {
         select(1,true);
         (toggle.getVisibility()==View.VISIBLE?toggle:step).requestFocus();
     }
+    void appCard(LinearLayout pair,int index){
+        int id=APP_IDS[index];
+        LinearLayout tile=players[index]=box(true);pad(tile,16,16);
+        tile.setMinimumHeight(dp(100));put(pair,tile,0,-2,1,0);
+        ImageView icon=new ImageView(this);icon.setImageResource(APP_ICONS[index]);
+        put(tile,icon,54,54,0,0);gap(tile,14);
+        LinearLayout copy=box(false);put(tile,copy,0,-2,1,0);
+        label(copy,Policy.label(id),18,WHITE,true,0);
+        label(copy,"Movies & series",14,SOFT,false,5);
+        TextView check=checks[index]=text("✓",16,WHITE,true);
+        check.setGravity(Gravity.CENTER);check.setBackground(shape(0xff8240dc,7,0xffa66bf9));
+        put(tile,check,26,26,0,0);
+        ((LinearLayout.LayoutParams)check.getLayoutParams()).gravity=Gravity.TOP;
+        tile.setOnClickListener(v->requestMode(id));
+    }
+    int lastManual(){
+        int saved=getPreferences(MODE_PRIVATE).getInt("lastManual",Policy.NUVIO);
+        for(int id:APP_IDS)if(id==saved)return id;
+        return Policy.NUVIO;
+    }
+    void requestMode(int mode){
+        if(mode==Policy.mode){openActivity();return;}
+        if(!Listener.enabled){choosePlayer(mode);return;}
+        new AlertDialog.Builder(this).setTitle("Switch to "+Policy.label(mode)+"?")
+            .setMessage("This stops Discord sharing. Start sharing again from Activity.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Switch",(dialog,which)->{
+                Listener.stopSharing();choosePlayer(mode);
+            }).show();
+    }
     void markPlayer(){
+        boolean auto=Policy.mode==Policy.AUTO;
+        autoSwitch.setChecked(auto);
+        touch(autoRow,auto?0xff271944:PANEL,16,auto?0xffab68ff:LINE);
+        autoRow.setContentDescription(auto?"Auto Detect on. Switch to "+Policy.label(lastManual()):"Auto Detect off. Enable automatic switching");
+        detectionHint.setText(auto?"All checked apps are included. Choose a card to share only that app, or open Activity to manage sharing.":
+            "Only "+Policy.source()+" is selected. Turn on Auto Detect to follow the active app.");
         for(int i=0;i<players.length;i++){
-            boolean here=Policy.mode==i;
-            touch(players[i],here?0xff2b2247:PANEL,16,here?LILAC:LINE);
-            players[i].setSelected(here);
-            selection[i].setTextColor(here?LILAC:SOFT);
-            selection[i].setText(here?"✓  Selected":i==2?"Nuvio + Stremio":"Movies & series");
-            players[i].setContentDescription((Policy.label(i))+(here?", selected":""));
+            boolean included=auto || Policy.mode==APP_IDS[i];
+            touch(players[i],included && !auto?0xff29203f:0xee19182a,16,included && !auto?LILAC:0xff403953);
+            players[i].setSelected(included);
+            checks[i].setVisibility(included?View.VISIBLE:View.INVISIBLE);
+            players[i].setContentDescription(Policy.label(APP_IDS[i])+(auto?", included. Select for manual mode":included?", selected":""));
         }
     }
-    void choosePlayer(int index){
-        Listener.selectPlayer(index);
-        getPreferences(MODE_PRIVATE).edit().putInt("playerMode",index).apply();
+    void choosePlayer(int mode){
+        SharedPreferences.Editor prefs=getPreferences(MODE_PRIVATE).edit();
+        if(mode==Policy.AUTO)prefs.putInt("lastManual",Policy.mode);
+        Listener.selectPlayer(mode);
+        prefs.putInt("playerMode",mode).apply();
         markPlayer();openActivity();
     }
     void chooseSky(int choice){
@@ -561,7 +601,11 @@ public class Main extends Activity {
             });
         }
         select(b==null?0:b.getInt("page",0),false);
-        if(page==0)players[Policy.mode].requestFocus();
+        if(page==0){
+            View target=autoRow;
+            for(int i=0;i<APP_IDS.length;i++)if(APP_IDS[i]==Policy.mode)target=players[i];
+            target.requestFocus();
+        }
         else tabs[page].requestFocus();
         if(b==null && animate()){
             FrameLayout overlay=new FrameLayout(this);
