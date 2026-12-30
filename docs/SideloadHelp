@@ -1,0 +1,81 @@
+INSTALL DISCORD ON NVIDIA SHIELD TV USING TERMUX
+MireuTV setup guide
+
+1. Prepare your SHIELD and phone
+
+Connect both devices to the same home network. On your SHIELD, go to
+Settings > Device Preferences > About and select Build seven times if
+Developer options are hidden. Open Developer options and turn on Network
+debugging. Note the SHIELD's IP address and port.
+
+On your Android phone, install Termux. Download a Discord APKM bundle
+from APKMirror that matches your SHIELD's Android version and CPU.
+Save it in Downloads and rename it Discord.apkm (capital D).
+This guide assumes a ZIP-readable bundle with compatible APK splits.
+
+2. Prepare Termux
+
+Run these commands on your phone and allow storage access when prompted.
+
+pkg install android-tools unzip -y
+termux-setup-storage
+
+3. Connect to your SHIELD
+
+Paste these three lines into Termux. When prompted, enter your own
+SHIELD address including the port, for example 192.168.2.5:5555.
+
+read -rp "SHIELD IP:port: " SHIELD
+adb connect "$SHIELD"
+adb devices
+
+Approve the debugging prompt on your TV. Run adb devices again.
+Continue when your SHIELD address shows "device". If it says
+"unauthorized", approve the prompt and repeat adb connect "$SHIELD".
+
+4. Install and launch Discord
+
+In the same Termux session, paste the entire block including parentheses.
+
+(
+set -e
+: "${SHIELD:?Complete step 3 first}"
+DIR=$(mktemp -d)
+trap 'rm -rf "$DIR"' EXIT
+adb -s "$SHIELD" get-state
+unzip -qj "$HOME/storage/downloads/Discord.apkm" '*.apk' -d "$DIR"
+adb -s "$SHIELD" install-multiple -r "$DIR"/*.apk
+adb -s "$SHIELD" shell monkey -p com.discord -c android.intent.category.LAUNCHER 1
+)
+
+Discord should open automatically after installation. Sign in on the TV.
+A Bluetooth mouse or keyboard can help. TV Bro is normally unnecessary
+when Discord handles the sign-in.
+
+5. Finish MireuTV setup
+
+Download and sideload MireuTV.apk from the latest release.
+https://github.com/emsshere/MireuTV/releases/latest
+
+Open MireuTV and select Nuvio or Stremio. Go to Account > Enable playback
+access > Enable now. Approve MireuTV's local debugging request once.
+When you see Playback ready, turn off Network debugging on the SHIELD.
+
+Select Link Discord, approve the connection and select Share on Discord.
+Start a movie or episode in your selected app's built-in player.
+
+Browsing status needs separate usage access. The Accessibility helper
+is optional and only needed for AFK detection.
+
+Troubleshooting
+
+If extraction fails, check the file name and bundle format. If the
+installation reports an incompatible CPU or Android version, download
+a compatible Discord build. Do not install base.apk by itself.
+
+If Discord installed but did not open, retry this in the same session
+while Network debugging is still enabled.
+
+adb -s "$SHIELD" shell monkey -p com.discord -c android.intent.category.LAUNCHER 1
+
+Turn off Network debugging when you finish, even if setup fails.
