@@ -24,7 +24,7 @@ class PosterChecks {
         String[] result=memory.update("Midnight Diner","Midnight Diner","",1477000,551000,false,2500);
         assert result[0].equals("S01E02") && result[1].equals("tt1234567");
         assert memory.update("Other","","",1477000,551000,true,2700)[1].isEmpty();
-        Policy.stremio=true;
+        Policy.mode=Policy.owner=Policy.STREMIO;
         assert Policy.allowed("com.stremio.one") && !Policy.allowed("com.nuvio.tv");
         assert !Policy.allowed("com.stremio.one.fake");
         assert Policy.cardDetail(false,"Midnight Diner","Midnight  Diner").equals("Playing on Stremio");

@@ -8,8 +8,8 @@ android {
         applicationId 'app.presence.tv'
         minSdk 28
         targetSdk 35
-        versionCode 30
-        versionName '0.7.9-tv.1'
+        versionCode 50
+        versionName '0.7.10-tv.auto20'
         if (rpc) {
             ndk { abiFilters 'arm64-v8a'
                 if (project.hasProperty('tvArm32')) { abiFilters 'armeabi-v7a' }
@@ -26,6 +26,8 @@ android {
     }
 }
 dependencies {
+    implementation 'org.jmdns:jmdns:3.5.10'
+    implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.core:core:1.13.1'
     if (rpc) {
         implementation files('discord_partner_sdk.aar')

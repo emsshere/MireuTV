@@ -89,14 +89,14 @@ final class Updates {
     }
     private void toast(String msg){Toast.makeText(a,msg,Toast.LENGTH_LONG).show();}
     private void info(){
-        if(offer!=null)new AlertDialog.Builder(a).setTitle("MireuTV "+offer.version)
+        if(offer!=null)a.dialogBuilder().setTitle("MireuTV "+offer.version)
             .setMessage(offer.notes).setPositiveButton("Close",null).show();
     }
     private void begin(){
         if(offer==null || busy || closed)return;
         if(checking){toast("Finishing update check…");return;}
         if(!a.getPackageManager().canRequestPackageInstalls()){
-            new AlertDialog.Builder(a).setTitle("Allow updates from MireuTV")
+            a.dialogBuilder().setTitle("Allow updates from MireuTV")
                 .setMessage("Allow MireuTV to install apps, then press Back. Android will ask you to confirm the update.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,i)->{
                     try{

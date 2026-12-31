@@ -1,6 +1,0 @@
-<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
- android:accessibilityEventTypes="typeViewFocused|typeViewClicked|typeViewScrolled|typeViewSelected|typeViewAccessibilityFocused"
- android:packageNames="com.nuvio.tv,com.nuvio.app,com.stremio.one"
- android:accessibilityFeedbackType="feedbackGeneric"
- android:notificationTimeout="60"
- android:canRetrieveWindowContent="false"/>

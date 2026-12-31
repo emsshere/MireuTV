@@ -2,9 +2,30 @@ package app.presence;
 import java.nio.charset.StandardCharsets;
 
 final class Policy {
-    static volatile boolean stremio;
-    static String source(){return stremio?"Stremio":"Nuvio";}
-    static boolean allowed(String pkg) { return stremio?"com.stremio.one".equals(pkg): "com.nuvio.app".equals(pkg) || "com.nuvio.tv".equals(pkg); }
+    static final int UNKNOWN=-2, OTHER=-1, NUVIO=0, STREMIO=1, AUTO=2;
+    static volatile int mode=NUVIO, owner=NUVIO;
+    static boolean switchForCard(int player){return mode!=AUTO && mode!=player;}
+    static int player(String pkg){
+        if("com.stremio.one".equals(pkg))return STREMIO;
+        if("com.nuvio.app".equals(pkg) || "com.nuvio.tv".equals(pkg))return NUVIO;
+        return OTHER;
+    }
+    static String label(int player){
+        return player==AUTO?"Auto Detect":player==STREMIO?"Stremio":"Nuvio";
+    }
+    static String source(){return owner<0?"Nuvio or Stremio":label(owner);}
+    static boolean allowed(String pkg){
+        int id=player(pkg);
+        return id>=0 && (mode==AUTO || mode==id);
+    }
+    // With no foreground evidence only live playback can acquire ownership.
+    // A paused or buffering session can retain it, never steal it.
+    static int rank(int id,int front,boolean playing,boolean paused,boolean buffering){
+        if(id<0 || (front!=UNKNOWN && front!=id))return 0;
+        if(playing)return 4+(id==owner?1:0);
+        if(front!=id && id!=owner)return 0;
+        return paused?2:buffering?1:0;
+    }
     static String clean(String s) {
         if (s == null) return "";
         s = s.replaceAll("\\p{Cntrl}", " ").trim();
