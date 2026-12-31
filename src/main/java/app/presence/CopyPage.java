@@ -17,7 +17,7 @@ final class CopyPage implements Closeable {
         +"<textarea aria-label='Mobile addon link' id=url readonly rows=3 hidden></textarea>"
         +"<p role=status id=msg>Missing setup key. Scan a new QR code from MireuTV.</p>"
         +"<div style='background:#202d44;padding:12px;border-radius:12px;font-size:15px'>"
-        +"<strong>Network check • 50</strong><br>TV publisher • <span id=pub>PUBLISH_STATE</span>"
+        +"<strong>Network check • 51</strong><br>TV publisher • <span id=pub>PUBLISH_STATE</span>"
         +"<br>TV lookup • <span id=dns>LOOKUP_STATE</span><br>Phone • <span id=phone>Waiting</span></div>"
         +"<button hidden id=retry>Check again</button>"
         +"<ol><li>Open Nuvio Mobile on your own profile.</li>"

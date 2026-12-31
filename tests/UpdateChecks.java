@@ -21,6 +21,27 @@ public final class UpdateChecks {
             assert Release.parse(data.put(flag,true).toString(),old)==null;
             data.put(flag,false);
         }
+        String current="0.7.10-tv.1";
+        assert Release.newer(current,"0.7.10-tv.auto20");
+        assert !Release.newer("0.7.10-tv.auto20",current);
+        assert Release.newer("0.7.10-tv.auto21","0.7.10-tv.auto20");
+        assert Release.newer("0.7.10-tv.2-beta.1",current);
+        assert Release.newer("0.7.10-tv.2","0.7.10-tv.2-beta.10");
+        assert !Release.newer("0.7.10-tv.1-beta.99",current);
+        assert !Release.newer("0.7.10-tv.auto",current);
+        JSONObject preview=new JSONObject(data.toString());
+        String beta="v0.7.11-tv.1-beta.2";
+        preview.put("prerelease",true).put("tag_name",beta);
+        preview.getJSONArray("assets").getJSONObject(0).put("browser_download_url",Release.ROOT+beta+"/MireuTV.apk");
+        assert Release.parse(preview.toString(),current)==null;
+        JSONArray list=new JSONArray().put(data).put(preview);
+        Release candidate=Release.betaFrom(list.toString(),current);
+        assert candidate.beta && candidate.tag.equals(beta);
+        assert Release.betaFrom(list.toString(),"0.7.11-tv.1")==null;
+        preview.put("draft",true);
+        assert Release.betaFrom(list.toString(),current)==null;
+        preview.put("draft",false).put("prerelease",false);
+        assert Release.parse(preview.toString(),current)==null;
         File dest=File.createTempFile("update","apk");
         r.copy(new ByteArrayInputStream("abc".getBytes()),dest,p->{});
         assert dest.length()==3;

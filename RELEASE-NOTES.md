@@ -1,6 +1,12 @@
-## MireuTV beta • Build 50
+## MireuTV 0.7.10-tv.1 • Build 51
 
-This is a test release for Android TV. Bugs can still happen, especially when switching apps or profiles. If you prefer the stable version, stay on [the latest stable release](https://github.com/emsshere/MireuTV/releases/latest).
+**Still in beta** — Household Mode and automatic TV name detection are still being tested. Bugs may occur, especially when switching apps or profiles.
+
+## How to update
+
+- **On 0.7.9-tv.1** open **Settings → System → Check for updates**. Select **Update** and approve the Android installer.
+- **On Beta 50** install this release’s **MireuTV.apk** over your current app once. The older beta cannot detect this update. Keep your app data and your existing addon.
+- **From build 51** automatic checks follow regular releases. Use **Settings → System → Check for beta updates** to look for test builds separately.
 
 ## What's new
 
@@ -22,6 +28,5 @@ This is a test release for Android TV. Bugs can still happen, especially when sw
 
 - You can copy the link while the network check runs. If the TV cannot find its local name, the page uses the TV's current IP. If that address changes, replace the old MireuRPC addon with a freshly scanned link.
 - Local name support is experimental. If installation fails, try **Mobile install failed? → Copy IP link for Nuvio Mobile** when available.
-- Download **MireuTV.apk** from this prerelease. Check [Releases](https://github.com/emsshere/MireuTV/releases) manually for updates while using this beta.
 
 Please report issues with your TV model, Android version and the three network check results. Hide your QR code and private link in screenshots.

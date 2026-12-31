@@ -10,26 +10,47 @@ final class Release {
     static final String API="https://api.github.com/repos/emsshere/MireuTV/releases/latest";
     static final String ROOT="https://github.com/emsshere/MireuTV/releases/download/";
     static final long LIMIT=200L*1024*1024;
-    private static final Pattern TV=Pattern.compile("v?([0-9]{1,6})\\.([0-9]{1,6})\\.([0-9]{1,6})-tv\\.([0-9]{1,6})");
+    static final String BETAS="https://api.github.com/repos/emsshere/MireuTV/releases?per_page=10";
+    // A legacy auto build precedes revision 1. A numbered beta precedes its final revision.
+    private static final Pattern TV=Pattern.compile("v?([0-9]{1,6})\\.([0-9]{1,6})\\.([0-9]{1,6})-tv\\.(?:auto([0-9]{1,6})|([0-9]{1,6})(?:-beta\\.([0-9]{1,6}))?)");
     final String tag,version,notes,apk,digest;
+    final boolean beta;
     final long size;
+    private static int[] rank(String version){
+        Matcher m=TV.matcher(version);
+        if(!m.matches())return null;
+        String legacy=m.group(4),preview=m.group(6);
+        return new int[]{Integer.parseInt(m.group(1)),Integer.parseInt(m.group(2)),Integer.parseInt(m.group(3)),
+            legacy==null?Integer.parseInt(m.group(5)):0,
+            legacy!=null?Integer.parseInt(legacy):preview!=null?Integer.parseInt(preview):Integer.MAX_VALUE};
+    }
     static boolean newer(String next,String installed){
-        Matcher a=TV.matcher(next),b=TV.matcher(installed);
-        if(!a.matches() || !b.matches())return false;
-        for(int i=1;i<=4;i++){
-            int delta=Integer.parseInt(a.group(i))-Integer.parseInt(b.group(i));
-            if(delta!=0)return delta>0;
-        }
+        int[] a=rank(next),b=rank(installed);
+        if(a==null || b==null)return false;
+        for(int i=0;i<a.length;i++)if(a[i]!=b[i])return a[i]>b[i];
         return false;
     }
     static Release parse(String data,String installed)throws Exception{
         JSONObject j=new JSONObject(data);
         if(j.getBoolean("draft") || j.getBoolean("prerelease"))return null;
         String tag=j.getString("tag_name");
-        if(!newer(tag,installed))return null;
+        if(tag.contains("auto") || tag.contains("-beta") || !newer(tag,installed))return null;
         return new Release(j,tag);
     }
+    static Release betaFrom(String data,String installed)throws Exception{
+        JSONArray list=new JSONArray(data);
+        Release best=null;
+        for(int i=0;i<list.length();i++){
+            JSONObject j=list.getJSONObject(i);
+            if(j.getBoolean("draft") || !j.getBoolean("prerelease"))continue;
+            String tag=j.getString("tag_name");
+            if(!newer(tag,best==null?installed:best.version))continue;
+            best=new Release(j,tag);
+        }
+        return best;
+    }
     private Release(JSONObject j,String tag)throws Exception{
+        beta=j.getBoolean("prerelease");
         this.tag=tag;version=tag.replaceFirst("^v","");
         notes=j.isNull("body")?"No release notes provided.":j.getString("body").trim()
             .replace("**","").replaceAll("(?m)^#+ +","").replaceAll("(?m)^[-*] ","• ");

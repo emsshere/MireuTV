@@ -57,21 +57,28 @@ final class Updates {
     }
     void pause(){foreground=false;a.h.removeCallbacks(periodic);}
     void close(){closed=true;pause();if(task!=null)task.cancel(true);}
-    void check(boolean force){
+    void check(boolean force){check(force,false);}
+    void checkBeta(){check(true,true);}
+    private String offerTitle(){return "MireuTV "+(offer.beta?"Beta ":"")+offer.version;}
+    private void check(boolean force,boolean beta){
         if(closed || busy || checking){if(force)toast("Update check or download already in progress");return;}
         checking=true;
-        if(force)toast("Checking GitHub for updates…");
+        if(force)toast(beta?"Checking for beta updates…":"Checking GitHub for updates…");
         task=UpdateJob.worker.submit(()->{
             try{
-                Release release=UpdateJob.check(a,force);
+                Release release=beta?UpdateJob.checkBeta(a):UpdateJob.check(a,force);
                 a.h.post(()->{
                     checking=false;
                     if(closed || busy)return;
+                    if(beta && release==null){
+                        if(foreground)toast("No newer beta found");
+                        schedule();return;
+                    }
                     offer=release;
                     boolean show=offer!=null && (force || !offer.tag.equals(a.getPreferences(0).getString("later","")));
                     banner.setVisibility(show?View.VISIBLE:View.GONE);
                     if(show){
-                        message.setText("MireuTV "+offer.version+" available");
+                        message.setText(offerTitle()+" available");
                         if(force && foreground)update.requestFocus();
                     }else if(force && foreground)toast("MireuTV is up to date");
                     schedule();
@@ -89,7 +96,7 @@ final class Updates {
     }
     private void toast(String msg){Toast.makeText(a,msg,Toast.LENGTH_LONG).show();}
     private void info(){
-        if(offer!=null)a.dialogBuilder().setTitle("MireuTV "+offer.version)
+        if(offer!=null)a.dialogBuilder().setTitle(offerTitle())
             .setMessage(offer.notes).setPositiveButton("Close",null).show();
     }
     private void begin(){
@@ -134,7 +141,7 @@ final class Updates {
     private void finish(File file){
         if(closed)return;
         busy=false;dismiss.setEnabled(true);schedule();
-        message.setText("MireuTV "+offer.version+" available");
+        message.setText(offerTitle()+" available");
         if(!foreground)return;
         if(file==null){toast("Download or verification failed. Nothing installed.");return;}
         try{

@@ -635,6 +635,8 @@ public class Main extends Activity {
         label(security,"Remember your PIN. Clearing app data resets the lock and removes your Discord sign-in and settings.",13,SOFT,false,14);
         LinearLayout system=panels[3];
         button(system,"Check for updates",0xff273449,MINT,0).setOnClickListener(v->updates.check(true));
+        button(system,"Check for beta updates",0xff273449,MINT,6).setOnClickListener(v->updates.checkBeta());
+        label(system,"Beta checks are manual. Test versions may have bugs.",13,SOFT,false,4);
         LinearLayout notices=row(system,Glyph.BELL,"Notification settings",6);
         notices.setMinimumHeight(dp(48));glyph(notices,Glyph.NEXT,18,SOFT);
         remote(notices);notices.setOnClickListener(v->notificationSettings.performClick());
@@ -644,7 +646,7 @@ public class Main extends Activity {
         label(a,"Android grants broad notification access. MireuTV checks media sessions only for your selected apps and ignores notification text.",14,SOFT,false,9);
         settings=button(a,"Manage notification access",0xff273449,MINT,14);
         LinearLayout about=panels[4];
-        label(about,"MireuTV  •  0.7.10-tv.auto20",18,WHITE,true,0);
+        label(about,"MireuTV  •  0.7.10-tv.1",18,WHITE,true,0);
         section(about,"MEDIA SOURCES");
         label(about,"MireuTV looks up titles and episode details through Cinemeta, IMDb and TVmaze (CC BY-SA). Images may also come from MetaHub.",13,SOFT,false,8);
         if(!Bridge.available)notices.setVisibility(View.GONE);

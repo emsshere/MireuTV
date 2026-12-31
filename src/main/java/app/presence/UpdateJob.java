@@ -22,6 +22,11 @@ public final class UpdateJob extends JobService {
     static java.io.InputStream download(Context c,Release r)throws Exception{
         return Release.open(r.apk);
     }
+    // Never store opt-in prerelease results in the background updater's cache.
+    static Release checkBeta(Context c)throws Exception{
+        String version=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;
+        return Release.betaFrom(Release.metadata(Release.open(Release.BETAS)),version);
+    }
     static Release check(Context c,boolean force)throws Exception{
         SharedPreferences store=c.getSharedPreferences("updates",0);
         String version=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;
