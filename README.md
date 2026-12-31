@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/emsshere/MireuTV/releases/download/v0.7.10-tv.auto20/MireuTV.apk">Download Beta 50 APK</a></strong> ·
   <strong><a href="https://github.com/emsshere/MireuTV/releases/latest/download/MireuTV.apk">Download stable APK</a></strong> ·
   <a href="#set-up-on-shield">Setup guide</a> ·
   <a href="https://discord.gg/YN63Vszd6J">Join our Discord</a>
@@ -47,7 +48,7 @@ This is a test release for Android TV. Bugs can still happen, especially when sw
 
 - You can copy the link while the network check runs. If the TV cannot find its local name, the page uses the TV's current IP. If that address changes, replace the old MireuRPC addon with a freshly scanned link.
 - Local name support is experimental. If installation fails, try **Mobile install failed? → Copy IP link for Nuvio Mobile** when available.
-- Download **MireuTV.apk** from this prerelease. Check [Releases](https://github.com/emsshere/MireuTV/releases) manually for updates while using this beta.
+- Download **MireuTV.apk** from the [Beta 50 release](https://github.com/emsshere/MireuTV/releases/tag/v0.7.10-tv.auto20). Check [Releases](https://github.com/emsshere/MireuTV/releases) manually for updates while using this beta.
 
 Please report issues with your TV model, Android version and the three network check results. Hide your QR code and private link in screenshots.
 
