@@ -28,38 +28,28 @@
   Open <strong>Downloader</strong> on your TV and enter <strong><code>8539913</code></strong> to download MireuTV.
 </p>
 
-## MireuTV 0.7.10-tv.1 • Build 51
+## MireuTV 0.7.11-tv.1 • Build 58
 
-**Still in beta** — Household Mode and automatic TV name detection are still being tested. Bugs may occur, especially when switching apps or profiles.
+- Sign in to Discord with a QR code or enter the TV code at discord.com/activate. You can still open Discord directly on the TV.
+- Setup walks you through playback, usage and notification permissions before sign-in. On SHIELD, turn off Network debugging after playback access is granted.
+- Browsing status now stays on while sharing. Household Mode keeps Nuvio browsing private.
+- Share on Discord starts without a Household Mode prompt. With Household Mode off, any Nuvio profile can appear on Discord. Existing choices are preserved.
+- Select the house icon on Nuvio Activity to limit sharing to profiles with MireuRPC. The new tip appears on your first visit and when you focus the icon.
+- Install the addon by QR code or with the link on your TV. The new link can be restored after reinstalling on the same TV with the same Discord account. Older links can be upgraded from Household Mode.
+- Fixed the narrow tooltip that hid the Household Mode instructions.
 
 ## How to update
 
-- **On 0.7.9-tv.1** open **Settings → System → Check for updates**. Select **Update** and approve the Android installer.
-- **On Beta 50** install this release’s **MireuTV.apk** over your current app once. The older beta cannot detect this update. Keep your app data and your existing addon.
-- **From build 51** automatic checks follow regular releases. Use **Settings → System → Check for beta updates** to look for test builds separately.
-
-## What's new
-
-- **Auto Detect** on the **Apps** screen lets MireuTV switch between Nuvio and Stremio. Leave it off to choose one app yourself.
-- **Household Mode** lets you share playback from chosen Nuvio profiles on a shared TV. Open **Apps → Nuvio** and select the **house icon** at the top right of Activity.
-- **App Lock** under **Settings → Security** protects MireuTV with a four-digit PIN. Sharing continues while locked.
-- **Settings → Browsing** lets you choose a browsing message. Nuvio browsing stays private when Household Mode is on. The old AFK accessibility helper has been removed.
+Open **Settings → System → Check for updates**. Choose **Info** for the release notes or **Update** to start installation. If you're on a test build such as 0.7.11-tv.beta6 and no update appears, install the signed **MireuTV.apk** from [Releases](https://github.com/emsshere/MireuTV/releases) over your existing app. Keep your app data.
 
 ## Set up Household Mode
 
-1. Choose **On • Set up my addon**. Leave MireuTV open and scan the QR code on your phone using the same trusted home network. The code lasts 10 minutes. Select **Refresh QR code** if it expires.
-2. Tap **Copy for Nuvio Mobile**. In Nuvio Mobile, select your own profile on the same account, open **Addons**, paste the link and tap **Install Addon**. Approve playback tracking if prompted.
-3. Check that MireuRPC appears on that profile on the TV. Turn off primary addon sharing on profiles you want to keep private. Keep the QR code and addon link private.
-4. Sign in to Discord in MireuTV and turn on **Share on Discord**. Test a movie on your profile and check that another profile stays private.
+1. After linking Discord, open **Apps → Nuvio** and select the **Household Mode** icon before sharing. Choose **On • Set up my addon**.
+2. Keep the setup screen open. Scan the QR code on the same home network or enter the displayed link in Nuvio. The QR code lasts 10 minutes. Select **Refresh QR code** if it expires.
+3. On your own Nuvio profile, open **Addons**, paste the link, install MireuRPC and approve playback tracking if asked. Turn off primary addon sharing on profiles you want to keep private.
+4. Check that the addon appears on the TV. Select **Share on Discord** and test playback on your profile and a private profile.
 
-**Household Mode is off by default.** With it off, playback on any Nuvio profile can appear on Discord while sharing. This setting only applies to Nuvio.
-
-## Known issues
-
-- You can copy the link while the network check runs. If the TV cannot find its local name, the page uses the TV's current IP. If that address changes, replace the old MireuRPC addon with a freshly scanned link.
-- Local name support is experimental. If installation fails, try **Mobile install failed? → Copy IP link for Nuvio Mobile** when available.
-
-Please report issues with your TV model, Android version and the three network check results. Hide your QR code and private link in screenshots.
+If you upgrade a legacy link, replace only the old MireuRPC entry. After reinstalling MireuTV, sign in with the same Discord account on the same Android TV user and enable Household Mode again. A link using a numeric IP may still need replacing if the TV address changes. Keep your QR code and link private.
 
 ## What your friends see
 
@@ -96,10 +86,10 @@ Choose a player with your remote. MireuTV follows that app’s built-in player w
 
 ## Set up on SHIELD
 
-1. **Prepare the TV.** Enable Developer options and turn on **Network debugging**. Sideload [This Discord](https://www.apkmirror.com/apk/discord/discord-chat-for-gamers/) through [termux](https://play.google.com/store/apps/details?id=com.termux) and sign in on the TV. A keyboard or the [SHIELD remote app](https://www.apkmirror.com/apk/nvidia/nvidia-shield-tv-2/) can help. [Guide to sideload apkm onto your shield](https://github.com/emsshere/MireuTV/blob/main/docs/SideloadHelp)
-2. **Install MireuTV.apk** using code `8539913` in **Downloader** or download the APK from [GitHub Releases](https://github.com/emsshere/MireuTV/releases). Open MireuTV and choose Nuvio or Stremio.
-3. **Enable playback access.** Approve the local debugging request once. When Account shows **Playback ready**, turn Network debugging off.
-4. **Link Discord.** Approve the connection and check the account. On a shared TV, set up Household Mode before selecting **Share on Discord**. Start a movie or episode in the selected app’s internal player. External players are ignored.
+1. **Install MireuTV.apk** using code `8539913` in **Downloader** or download the APK from [GitHub Releases](https://github.com/emsshere/MireuTV/releases).
+2. **Enable playback access.** If prompted on SHIELD, enable Network debugging under Developer options. Approve the local connection once, then switch debugging off after setup. Follow the prompts for usage access and notifications.
+3. **Link Discord.** Scan the QR code, enter the TV code at [discord.com/activate](https://discord.com/activate), or open Discord if it's installed on your TV.
+4. **Choose what to share.** Select Nuvio or Stremio. On a shared TV, set up Household Mode for Nuvio before selecting **Share on Discord**. Use the app's internal player. External players are ignored.
 
 <details>
 <summary><strong>Check playback access</strong></summary>
@@ -116,7 +106,7 @@ Open **Settings → System** and select **Check for updates** for regular releas
 
 ## Browsing and privacy
 
-Turn on **Browsing status** and grant usage access to show a general message while you choose something. The **🐉 Get MireuTV** button links to this project until playback starts.
+While sharing is enabled, MireuTV uses usage access to show a browsing message for the selected apps. Nuvio browsing stays private in Household Mode. The **🐉 Get MireuTV** button links to this project until playback starts.
 
 For Household Mode, MireuTV runs a local receiver for Nuvio playback events. During setup, your phone can request the addon manifest. The addon link contains a private key. Nuvio may sync that link to other devices on your account. Avoid posting or sharing it.
 

@@ -12,22 +12,57 @@ final class Tracking {
     private static AddonServer server;
     private static LocalName names;
     static final PlaybackGrant grant=new PlaybackGrant();
+    private static HouseholdLink identity;
+    private static SharedPreferences prefs(Context c){
+        return c.getSharedPreferences("addonReceiver",Context.MODE_PRIVATE);
+    }
+    static void bind(Context c,long verified){
+        String id=null;
+        try{id=android.provider.Settings.Secure.getString(c.getContentResolver(),
+            android.provider.Settings.Secure.ANDROID_ID);}
+        catch(RuntimeException ignored){}
+        HouseholdLink next=HouseholdLink.create(id,verified);
+        if(identity!=null && (next==null || !identity.key.equals(next.key)))stop();
+        identity=next;
+    }
+    static boolean legacy(Context c){
+        return prefs(c).getString("key","").matches("[a-f0-9]{32}") &&
+            !prefs(c).getBoolean("useStable",false);
+    }
+    static boolean available(){return identity!=null;}
+    static boolean stable(Context c){return identity!=null && !legacy(c);}
+    static void upgrade(Context c){
+        if(identity==null)return;
+        stop();
+        prefs(c).edit().putBoolean("useStable",true).apply();
+        Listener.profileChanged();
+    }
     static String key(Context c){
-        SharedPreferences p=c.getSharedPreferences("addonReceiver",Context.MODE_PRIVATE);
+        if(stable(c))return identity.key;
+        SharedPreferences p=prefs(c);
         String value=p.getString("key","");
-        // An early diagnostic build used one shared probe key. Never publish it in setup.
-        if(value.isEmpty() || AddonServer.PROBE.equals(value)){
+        if(!value.matches("[0-9a-f]{32}")){
             value=java.util.UUID.randomUUID().toString().replace("-","");
             p.edit().putString("key",value).apply();
         }
         return value;
+    }
+    static String label(Context c){
+        if(stable(c))return identity.label;
+        SharedPreferences p=prefs(c);
+        String id=p.getString("localName","");
+        if(!id.matches("mireutv-[a-f0-9]{16}")){
+            id="mireutv-"+java.util.UUID.randomUUID().toString().replace("-","").substring(0,16);
+            p.edit().putString("localName",id).apply();
+        }
+        return id;
     }
     static void select(Context c,int mode){
         boolean changed=mode!=NuvioProfiles.slot(c);
         NuvioProfiles.prefs(c).edit().putInt("slot",mode).apply();
         if(changed)Listener.profileChanged();
     }
-    // Permit installation before the user connects Discord. This server has no event sink.
+    // Setup has no event sink until the user explicitly enables sharing.
     private static final Runnable endSetup=Tracking::stop;
     private static AddonServer.Counts lastTest;
     private static boolean failedTest;
@@ -76,7 +111,7 @@ final class Tracking {
         if(testing())stop();
         if(NuvioProfiles.slot(c)!=ProfileGate.ADDON)return;
         if(Listener.enabled && Policy.mode!=Policy.STREMIO){
-            boolean refresh=server==null || server.failed || server.networkFailed || server.setupOnly();
+            boolean refresh=server==null || !server.usable() || server.networkFailed || server.setupOnly();
             if(!refresh){
                 try{refresh=!PhoneCopy.address(c).equals(server.bound);}
                 catch(Exception unavailable){refresh=true;}
@@ -85,7 +120,7 @@ final class Tracking {
             return;
         }
         // Reuse a healthy setup receiver on refresh so discovery can continue.
-        if(server!=null && server.setupOnly() && !server.failed && !server.networkFailed){
+        if(server!=null && server.setupOnly() && server.usable() && !server.networkFailed){
             try{if(PhoneCopy.address(c).equals(server.bound))return;}
             catch(Exception unavailable){}
         }
@@ -109,7 +144,7 @@ final class Tracking {
             ui.post(()->{
                 if(server!=source || !Listener.enabled)return;
                 Listener l=Listener.active;
-                if(l==null || event==null || !source.ready || Bridge.account.isEmpty()
+                if(l==null || event==null || !source.usable() || Bridge.account.isEmpty()
                     || SystemClock.elapsedRealtime()-at>3000){
                     grant.clear();
                 }else grant.event(event,at);
@@ -118,10 +153,10 @@ final class Tracking {
         });
         server.start();network(c);
     }
-    static boolean ready(){return server!=null && server.ready;}
+    static boolean ready(){return server!=null && server.usable();}
     static String status(){
         if(testing())return server.failed?server.status:"Local signal check • Discord off";
-        if(server!=null && server.setupOnly())return server.failed?server.status:"10-minute setup • turn on sharing for playback";
+        if(server!=null && server.setupOnly())return server.failed && !server.usable()?server.status:"10-minute setup • turn on sharing for playback";
         if(Policy.mode==Policy.STREMIO)return "Select Nuvio or Auto Detect first";
         if(server==null)return "Turn on Share on Discord to start the receiver";
         String state=server.status;

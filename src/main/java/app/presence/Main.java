@@ -15,8 +15,7 @@ public class Main extends Activity {
     static final int PANEL=0xff151b2b,LINE=0xff293145,WHITE=0xfff4f6ff,
         SOFT=0xffb3bed4,MINT=0xff86f1d4,LILAC=0xffc1b6ff,ROSE=0xffffb1bd;
     private static final int POST_REQUEST=54;
-    private boolean resumed,waitingForPermission,startWhenResumed;
-    private String pendingAccount="";
+    private boolean resumed;
     Handler h=new Handler(Looper.getMainLooper());
     LinearLayout root,hero,share,head,accountLink;
     LinearLayout[] pages=new LinearLayout[4],tabs=new LinearLayout[4];
@@ -25,7 +24,7 @@ public class Main extends Activity {
     Glyph[] icons=new Glyph[4];
     TextView title,sub,state,result,access,identity,handle,badge,detail,elapsed,remaining,initial;
     Button settings,toggle,notificationSettings,login,forget,step;
-    Switch motion,browse;
+    Switch motion;
     Button usage,browseLine;
     TextView browseInfo;
     ImageView cover;
@@ -132,6 +131,8 @@ public class Main extends Activity {
             captions[i].setTextColor(here?WHITE:SOFT);icons[i].tint(here?WHITE:SOFT);
         }
         if(transition)render();
+        if(which==1)showHouseTip(house.hasFocus());
+        else hideHouseTip();
         if(transition && animate())enter(scrolls[which],0,6);
     }
 
@@ -230,11 +231,44 @@ public class Main extends Activity {
         home=pages[1];
         LinearLayout heading=box(true);add(home,heading,0);
         activityHeading=text("",27,WHITE,true);put(heading,activityHeading,0,-2,1,0);
+        houseLabel=text("Household Mode",15,SOFT,true);
+        put(heading,houseLabel,-2,-2,0,0);gap(heading,9);
         house=new ImageButton(this);
         house.setId(View.generateViewId());
         house.setImageResource(R.drawable.household_mode);
         pad(house,10,10);put(heading,house,48,48,0,0);
-        house.setOnClickListener(v->profileMenu());
+        // Keep the hint in the layout so it never covers the sharing controls.
+        // With WRAP_CONTENT and a MATCH_PARENT panel, the arrow alone can
+        // determine the column width. Measure text at its final width instead.
+        houseTip=new LinearLayout(this){
+            @Override protected void onMeasure(int widthSpec,int heightSpec){
+                int width=View.resolveSize(Main.this.dp(470),widthSpec);
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),heightSpec);
+            }
+        };
+        houseTip.setOrientation(LinearLayout.VERTICAL);
+        houseTip.setVisibility(View.GONE);
+        houseTip.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout.LayoutParams tipParams=new LinearLayout.LayoutParams(-2,-2);
+        tipParams.gravity=Gravity.END;
+        home.addView(houseTip,tipParams);
+        View arrow=new View(this);
+        arrow.setBackgroundColor(MINT);
+        arrow.setRotation(45);
+        LinearLayout.LayoutParams arrowParams=new LinearLayout.LayoutParams(dp(12),dp(12));
+        arrowParams.gravity=Gravity.END;
+        arrowParams.setMarginEnd(dp(18));arrowParams.topMargin=dp(8);arrowParams.bottomMargin=-dp(6);
+        houseTip.addView(arrow,arrowParams);
+        LinearLayout panel=box(false);pad(panel,16,12);
+        panel.setBackground(shape(PANEL,16,MINT));add(houseTip,panel,0);
+        tipTitle=label(panel,"",17,MINT,true,0);
+        tipBody=label(panel,"",15,WHITE,false,5);
+        tipAction=label(panel,"",14,MINT,true,6);
+        house.setOnFocusChangeListener((v,focused)->{
+            if(focused)showHouseTip(true);
+            else hideHouseTip();
+        });
+        house.setOnClickListener(v->{hideHouseTip();profileMenu();});
         updateHouse();
         LinearLayout column=box(true);column.setGravity(Gravity.TOP);add(home,column,14);
         LinearLayout left=box(false),right=box(false);
@@ -259,7 +293,7 @@ public class Main extends Activity {
         row(share,Glyph.SIGNAL,"Discord sharing",0);
         result=label(share,"",14,SOFT,false,8);
         step=button(share,"",LILAC,BG,14);
-        step.setOnClickListener(v->{if(Listener.active==null)settings.performClick();else if(Bridge.account.isEmpty())login.performClick();});
+        step.setOnClickListener(v->{if(!Bridge.available)settings.performClick();else if(nextStep()!=SetupStep.DISCORD || !sdkStarted)continueSetup();else if(Bridge.account.isEmpty())login.performClick();});
         toggle=button(share,"Share on Discord",MINT,BG,14);
         step.setId(View.generateViewId());toggle.setId(View.generateViewId());
         step.setNextFocusUpId(house.getId());
@@ -281,17 +315,53 @@ public class Main extends Activity {
     int activityApp;
     TextView activityHeading;
     ImageButton house;
+    TextView houseLabel,tipTitle,tipBody,tipAction;
+    LinearLayout houseTip;
     int houseMode=Integer.MIN_VALUE;
+    private static final String HOUSE_TIP_SEEN="householdTipSeen";
+    private final Runnable expireHouseTip=()->{
+        if(!house.hasFocus())hideHouseTip();
+    };
+    private void hideHouseTip(){
+        h.removeCallbacks(expireHouseTip);
+        if(houseTip!=null)houseTip.setVisibility(View.GONE);
+    }
+    private void showHouseTip(boolean focused){
+        if(page!=1 || pin!=null || !resumed || !hasWindowFocus() || !house.isShown()
+                || activityApp!=Policy.NUVIO || !Bridge.available)return;
+        SharedPreferences prefs=NuvioProfiles.prefs(this);
+        boolean seen=prefs.getBoolean(HOUSE_TIP_SEEN,false);
+        if(!focused && seen)return;
+        if(!seen)prefs.edit().putBoolean(HOUSE_TIP_SEEN,true).apply();
+        h.removeCallbacks(expireHouseTip);
+        boolean on=houseMode==ProfileGate.ADDON;
+        tipTitle.setText(on?"Household Mode is on":houseMode==ProfileGate.ALL?"Sharing a TV?":"Choose which profiles to share");
+        tipBody.setText(on?"Only profiles with the MireuRPC addon can share playback. Nuvio browsing stays private.":
+            houseMode==ProfileGate.ALL?"All profiles can appear on Discord. Turn on Household Mode to keep what friends and family watch off your profile.":
+            "Nuvio sharing is restricted. Open Household Mode to review your settings.");
+        tipAction.setText(focused?(on?"Press OK to manage":"Press OK to set up"):"Select the house icon to "+(on?"manage settings":"set up"));
+        houseTip.setVisibility(View.VISIBLE);
+        if(!focused)h.postDelayed(expireHouseTip,10_000);
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(house==null)return;
+        if(focused)showHouseTip(house.hasFocus());
+        else hideHouseTip();
+    }
     void updateHouse(){
         int mode=NuvioProfiles.slot(this);
         if(house==null)return;
         boolean nuvio=activityApp==Policy.NUVIO && Bridge.available;
         house.setVisibility(nuvio?View.VISIBLE:View.GONE);
+        houseLabel.setVisibility(house.getVisibility());
+        if((!nuvio || page!=1) && houseTip.getVisibility()==View.VISIBLE)hideHouseTip();
         String heading=Policy.label(activityApp)+" Activity"+(Policy.mode==Policy.AUTO?"  ·  Auto Detect":"");
         if(!heading.contentEquals(activityHeading.getText()))activityHeading.setText(heading);
         if(houseMode==mode)return;
         houseMode=mode;
         boolean on=mode==ProfileGate.ADDON;
+        houseLabel.setTextColor(on?MINT:SOFT);
         house.setColorFilter(on?MINT:SOFT);
         touch(house,on?0xff19443b:0xff303044,14,on?MINT:LINE);
         house.setContentDescription("Nuvio Household Mode, "+(on?"on":mode==ProfileGate.ALL?"off":"setup required"));
@@ -353,13 +423,8 @@ public class Main extends Activity {
         }
     }
     void browseSettings(){
-        if(browse==null)return;
-        boolean on=browse.isChecked();
-        boolean allowed=on && Browsing.granted(this);
-        usage.setVisibility(on?View.VISIBLE:View.GONE);
-        browseLine.setVisibility(on?View.VISIBLE:View.GONE);
-        browseInfo.setVisibility(on?View.VISIBLE:View.GONE);
-        if(!on)return;
+        if(usage==null)return;
+        boolean allowed=Browsing.granted(this);
         usage.setText(allowed?"Manage usage access":"Allow usage access");
         browseLine.setText(Browsing.LINES[Browsing.line(this)]+"  ▾");
         browseInfo.setText(allowed?"Usage access is enabled. Choose what Discord shows while browsing.":
@@ -367,18 +432,12 @@ public class Main extends Activity {
     }
     void browseOptions(LinearLayout options){
 
-        browse=option(options,Glyph.SIGNAL,"Browsing status",
-            "Show browsing for Stremio and for Nuvio when Household Mode is off.",Browsing.enabled(this));
+        row(options,Glyph.SIGNAL,"Browsing status  •  Always on",0);
+        label(options,"While sharing, Discord shows browsing for your selected apps. Household Mode keeps Nuvio browsing private.",14,SOFT,false,8);
         browseInfo=label(options,"",13,SOFT,false,10);
         usage=button(options,"Allow usage access",0xff273449,MINT,12);
         browseLine=button(options,"",0xff302b49,LILAC,9);
-        browse.setOnCheckedChangeListener((v,on)->{
-            Browsing.enable(this,on);browseSettings();updateProfiles();Listener.wake();
-        });
-        usage.setOnClickListener(v->{
-            try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}
-            catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_SETTINGS));}
-        });
+        usage.setOnClickListener(v->openUsage());
         browseLine.setOnClickListener(v->dialogBuilder()
             .setTitle("Browsing message")
             .setSingleChoiceItems(Browsing.LINES,Browsing.line(this),(d,i)->{
@@ -393,6 +452,7 @@ public class Main extends Activity {
     void updateProfiles(){
         updateHouse();
         if(addonStatus!=null){
+            updateManifest();
             String msg=installing!=null && installing.phoneRequestedManifest
                 ?(installing.phoneUsedName?"Phone reached TV by local name":"Phone reached TV by IP")+" • Finish in Nuvio"
                 :Tracking.status()+" • Playback only";
@@ -405,15 +465,16 @@ public class Main extends Activity {
         LinearLayout panel=box(false);pad(panel,22,18);panel.setBackgroundColor(PANEL);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         label(panel,"Household Mode?",23,WHITE,true,0);
-        label(panel,"On shares movies and series only from profiles with MireuRPC. Browsing stays private. Off allows playback and optional browsing on all profiles.",15,SOFT,false,10);
+        label(panel,"On shares playback only from profiles with MireuRPC. Reinstalled MireuTV? Choose On again with the same Discord account. Off shares browsing and playback across all profiles.",15,SOFT,false,10);
         label(panel,"Install it on your own profile. Turn off primary addon sharing on other profiles so they don’t inherit it.",15,WHITE,false,10);
         label(panel,"Stremio and Auto Detect keep their current settings.",13,SOFT,false,8);
         Button yes=button(panel,(mode==ProfileGate.ADDON?"✓   ":"")+"On  •  Set up my addon",0xff153d37,MINT,14);
         Button no=button(panel,(mode==ProfileGate.ALL?"✓   ":"")+"Off  •  Share all profiles",0xff222b41,WHITE,6);
         yes.setOnClickListener(v->{
             dialog.dismiss();
+            if(Bridge.account.isEmpty()){Toast.makeText(this,"Link Discord first",Toast.LENGTH_LONG).show();return;}
             Tracking.select(this,ProfileGate.ADDON);markPlayer();openActivity();
-            addonSetup();
+            chooseLink();
         });
         no.setOnClickListener(v->{
             dialog.dismiss();
@@ -427,61 +488,97 @@ public class Main extends Activity {
         dialog.setView(scroll);dialog.show();yes.requestFocus();
     }
     void shareAll(){
-        Tracking.select(this,ProfileGate.ALL);markPlayer();openActivity();showBrowsingOptions();
+        Tracking.select(this,ProfileGate.ALL);markPlayer();openActivity();
     }
-    void showBrowsingOptions(){
-        if(browse==null || (browse.isChecked() && Browsing.granted(this)))return;
-        profileDialog=dialogBuilder().setTitle("Show Browsing Nuvio?")
-            .setMessage("With usage access, Discord can show browsing on every Nuvio profile and in Stremio while sharing. You can change this in Settings.")
-            .setNegativeButton("Later",null)
-            .setPositiveButton(Browsing.granted(this)?"Enable":"Enable and open usage access",(d,i)->{
-                browse.setChecked(true);
-                if(!Browsing.granted(this))usage.performClick();
-            }).show();
+    private TextView manifestLine,manifestHint;
+    private String setupKey;
+    private void updateManifest(){
+        if(manifestLine==null || setupKey==null)return;
+        if(installing!=null && !installing.usable() && installing.remainingMillis()==0 &&
+                manifestLine.length()>0){
+            manifestHint.setText("Setup ended. Refresh to install on another device.");
+            return;
+        }
+        String link=HouseholdLink.manifest(installing,setupKey);
+        if(!link.contentEquals(manifestLine.getText()))manifestLine.setText(link);
+        String hint;
+        if(!Tracking.stable(this))hint="This link is specific to this installation. Keep it private.";
+        else if(link.startsWith("http://127."))hint="TV only. Connect to your home network and refresh for a network link.";
+        else if(link.contains(".local:"))hint="Verified TV name. Keep this link private.";
+        else hint="Current TV address. Reserve this IP in your router to keep the link working.";
+        if(!hint.contentEquals(manifestHint.getText()))manifestHint.setText(hint);
+    }
+    private void chooseLink(){
+        if(Bridge.account.isEmpty()){
+            Toast.makeText(this,"Link Discord first, then reopen Household Mode.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        if(Tracking.legacy(this) && Tracking.available()){
+            profileDialog=dialogBuilder().setTitle("Keep your addon after reinstalling?")
+                .setMessage("Upgrade creates a new link for this TV and Discord account. Replace only the MireuRPC addon on your own Nuvio profile once. The old link will stop working. Keep current if you are not ready.")
+                .setNegativeButton("Keep current",(d,w)->addonSetup())
+                .setPositiveButton("Upgrade link",(d,w)->{
+                    if(Bridge.account.isEmpty())return;
+                    Tracking.upgrade(this);addonSetup();
+                }).show();
+        }else addonSetup();
     }
     void addonSetup(){
-        String key=Tracking.key(this),url=AddonServer.url(key);
+        if(Bridge.account.isEmpty())return;
+        String key=Tracking.key(this);
+        setupKey=key;
         AlertDialog dialog=profileDialog=dialogBuilder().create();
         LinearLayout panel=box(false);pad(panel,20,14);panel.setBackgroundColor(PANEL);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         label(panel,"Household Mode   •   On",21,MINT,true,0);
-        addonStatus=label(panel,"",13,SOFT,false,6);updateProfiles();
-        LinearLayout row=box(true);add(panel,row,10);
-        ImageView code=new ImageView(this);put(row,code,152,152,0,0);
-        code.setContentDescription("Scan to copy the manifest on your phone");
-        gap(row,14);
+        addonStatus=label(panel,"",13,SOFT,false,5);updateProfiles();
+        LinearLayout row=box(true);add(panel,row,9);
+        ImageView code=new ImageView(this);put(row,code,138,138,0,0);
+        code.setContentDescription("Scan to copy the addon link");
+        gap(row,16);
         LinearLayout guide=box(false);put(row,guide,0,-2,1,0);
-        label(guide,"1   Scan with your phone",15,WHITE,true,0);
-        TextView timer=label(guide,"Preparing QR code…",15,MINT,true,4);
+        label(guide,"Scan the QR code or use the link below",16,WHITE,true,0);
+        TextView timer=label(guide,"Preparing QR code…",14,MINT,true,4);
         TextView help=label(guide,"",13,SOFT,false,2);
-        label(guide,"2   Open Nuvio Mobile",15,WHITE,true,8);
-        label(guide,"On your own profile, open Addons. Paste the copied link and tap Install Addon.",13,SOFT,false,4);
-        label(guide,"3   Approve playback tracking if asked",15,WHITE,true,8);
-        label(guide,"Keep this open until installed. Then turn on Share on Discord in MireuTV. Keep primary addon sharing off on private profiles.",13,SOFT,false,4);
-        label(panel,"If you already installed an old MireuRPC network link, replace only that entry.",13,WHITE,false,8);
+        label(guide,"In Nuvio, open your profile → Addons. Paste the link, install MireuRPC and approve playback tracking. Keep addon sharing off on private profiles.",13,WHITE,false,7);
+        label(guide,"Already installed with this link? Choose Done, then turn on sharing.",13,SOFT,false,5);
+        label(panel,"PRIVATE ADDON LINK   •   NO PHONE NEEDED",12,MINT,true,9);
+        manifestLine=label(panel,"",14,WHITE,true,4);
+        manifestLine.setTypeface(Typeface.MONOSPACE);
+        manifestLine.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        manifestLine.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        manifestLine.setTextDirection(View.TEXT_DIRECTION_LTR);
+        manifestHint=label(panel,"",12,SOFT,false,3);
         LinearLayout actions=box(true);add(panel,actions,10);
         LinearLayout left=box(false),middle=box(false),right=box(false);
         put(actions,left,0,-2,1,0);gap(actions,8);
         put(actions,middle,0,-2,1,0);gap(actions,8);
         put(actions,right,0,-2,.65f,0);
         Button renew=button(left,"Refresh QR code",0xff153d37,MINT,0);
-        Button copy=button(middle,"Copy on TV only",0xff273449,MINT,0);
+        Button copy=button(middle,"Copy addon link",0xff273449,MINT,0);
         copy.setOnClickListener(v->{
             try{
+                updateManifest();
+                String url=manifestLine.getText().toString();
                 ClipData clip=ClipData.newPlainText("MireuRPC manifest",url);
                 PersistableBundle extras=new PersistableBundle();
                 extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(extras);
                 getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-                Toast.makeText(this,"Copied on this TV",Toast.LENGTH_SHORT).show();
-            }catch(RuntimeException e){Toast.makeText(this,"Use the phone link instead",Toast.LENGTH_SHORT).show();}
+                Toast.makeText(this,"Addon link copied on this TV",Toast.LENGTH_SHORT).show();
+            }catch(RuntimeException e){Toast.makeText(this,"Enter the displayed link in Nuvio.",Toast.LENGTH_SHORT).show();}
         });
         Button done=button(right,"Done",0xff153d37,MINT,0);
         done.setOnClickListener(v->dialog.dismiss());
-        dialog.setOnDismissListener(d->{if(profileDialog==dialog){endCopy();addonStatus=null;}});
+        dialog.setOnDismissListener(d->{if(profileDialog==dialog){
+            endCopy();addonStatus=null;manifestLine=null;manifestHint=null;setupKey=null;
+        }});
         dialog.setView(scroll);dialog.show();
         Window window=dialog.getWindow();
-        if(window!=null)window.setLayout(Math.min(dp(740),(int)(getResources().getDisplayMetrics().widthPixels*.94f)),ViewGroup.LayoutParams.WRAP_CONTENT);
+        if(window!=null){
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            window.setLayout(Math.min(dp(780),(int)(getResources().getDisplayMetrics().widthPixels*.94f)),ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
         done.requestFocus();scroll.post(()->scroll.scrollTo(0,0));
         renew.setOnClickListener(v->{
             if(dialog.isShowing() && profileDialog==dialog){
@@ -506,17 +603,18 @@ public class Main extends Activity {
             boolean displayed=false;
             try{
                 java.net.InetAddress ip=PhoneCopy.address(app);
-                for(int i=0;i<60 && receiver!=null && receiver.acceptsPhone() && !receiver.failed &&
-                        (!receiver.ready || (receiver.bound==null && !receiver.networkFailed));i++)Thread.sleep(25);
-                if(receiver==null || !receiver.ready || !receiver.acceptsPhone() || !ip.equals(receiver.bound))return;
+                for(int i=0;i<60 && receiver!=null && receiver.acceptsPhone() &&
+                        receiver.bound==null && !receiver.networkFailed;i++)Thread.sleep(25);
+                if(receiver==null || !receiver.usable() || !receiver.acceptsPhone() || !ip.equals(receiver.bound))return;
                 // The QR uses the active LAN address. Local name verification runs independently.
                 String link=page.open(ip,key,receiver);
                 Bitmap qr=PhoneCopy.qr(link);
                 h.post(()->{
                     if(copyPage!=page || !dialog.isShowing() || !receiver.acceptsPhone())return;
+                    updateManifest();
                     code.setImageBitmap(qr);
                     code.setVisibility(View.VISIBLE);
-                    help.setText("Tap Copy for Nuvio Mobile. You can copy while the network check runs.");
+                    help.setText("On a phone, use Copy for Nuvio Mobile. Wait for the name check if possible.");
                     countdown=new Runnable(){
                         public void run(){
                             if(copyPage!=page || !dialog.isShowing() || countdown!=this)return;
@@ -562,10 +660,12 @@ public class Main extends Activity {
         copyPage=null;
     }
     protected void onStop(){
+        if(linkDialog!=null)linkDialog.dismiss();
         if(copyPage!=null){
             endCopy();addonStatus=null;
             if(profileDialog!=null)profileDialog.dismiss();
         }
+        if(!waitingForPermission)setupLater=false;
         super.onStop();
     }
     final Button[] categories=new Button[5];
@@ -646,13 +746,106 @@ public class Main extends Activity {
         label(a,"Android grants broad notification access. MireuTV checks media sessions only for your selected apps and ignores notification text.",14,SOFT,false,9);
         settings=button(a,"Manage notification access",0xff273449,MINT,14);
         LinearLayout about=panels[4];
-        label(about,"MireuTV  •  0.7.10-tv.1",18,WHITE,true,0);
+        label(about,"MireuTV  •  0.7.11-tv.beta4  •  Build 55",18,WHITE,true,0);
         section(about,"MEDIA SOURCES");
         label(about,"MireuTV looks up titles and episode details through Cinemeta, IMDb and TVmaze (CC BY-SA). Images may also come from MetaHub.",13,SOFT,false,8);
         if(!Bridge.available)notices.setVisibility(View.GONE);
         showCategory(Bridge.available?0:1);
     }
 
+    private boolean sdkStarted,setupLater,offeredLink,waitingForPermission,updatesActive;
+    private AlertDialog setupCard;
+    private SetupStep shownStep;
+    private boolean shownGrant;
+    private SetupStep nextStep(){
+        return SetupStep.next(Listener.active!=null, Browsing.granted(this),
+            Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0
+                && !getPreferences(MODE_PRIVATE).getBoolean("asked",false));
+    }
+    private void openUsage(){
+        try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}
+        catch(ActivityNotFoundException | SecurityException unavailable){
+            Toast.makeText(this,"Open Settings → Apps → Special app access → Usage access",Toast.LENGTH_LONG).show();
+            try{startActivity(new Intent(Settings.ACTION_SETTINGS));}
+            catch(ActivityNotFoundException | SecurityException ignored){}
+        }
+    }
+    private void continueSetup(){
+        setupLater=false;
+        offeredLink=false;
+        advanceSetup();
+    }
+    private void advanceSetup(){
+        if(!Bridge.available || !built || !resumed || isFinishing() || isDestroyed() || pin!=null
+                || waitingForPermission || setupRunning)return;
+        SetupStep next=nextStep();
+        if(setupCard!=null && setupCard.isShowing()){
+            if(shownStep==next && (next!=SetupStep.PLAYBACK || shownGrant==playbackGranted()))return;
+            setupCard.dismiss();
+        }
+        if(setupLater || (next==SetupStep.DISCORD && sdkStarted && offeredLink))return;
+        for(AlertDialog other:new java.util.ArrayList<>(dialogs))if(other.isShowing())return;
+        if(next==SetupStep.DISCORD){
+            if(!sdkStarted){
+                sdkStarted=true;
+                Bridge.init(this);
+            }
+            if(offeredLink || Bridge.saved || Bridge.busy || !Bridge.account.isEmpty() || !Bridge.ready){
+                offeredLink=true;
+                return;
+            }
+        }
+        String heading,body,action;
+        switch(next){
+            case PLAYBACK:
+                heading="Playback access";
+                body=playbackGranted()?"Access is granted. Waiting for Android to connect the playback listener.":
+                    "MireuTV needs notification access to detect movies and episodes. Android grants access to all notifications. MireuTV checks media sessions for selected apps and ignores notification text.";
+                action=playbackGranted()?"Reconnect listener":"Enable playback access";
+                break;
+            case USAGE:
+                heading="Usage access";
+                body="Choose MireuTV and allow usage access, then press Back. While sharing is on, Discord shows when you browse a selected app. Household Mode keeps Nuvio browsing private. Your app history stays on this TV.";
+                action="Open usage access";
+                break;
+            case NOTIFICATIONS:
+                heading="Sharing controls";
+                body="Allow notifications to see sharing controls on this TV. You can also stop sharing inside MireuTV.";
+                action="Continue";
+                break;
+            default:
+                heading="Link Discord";
+                body="Playback and usage access are ready. Scan a QR code, enter a code at discord.com/activate, or open Discord on this TV. Sharing starts only when you choose Share on Discord.";
+                action="Link Discord";
+        }
+        shownStep=next;shownGrant=playbackGranted();
+        AlertDialog card=setupCard=dialogBuilder().create();
+        LinearLayout panel=box(false);pad(panel,22,18);panel.setBackgroundColor(PANEL);
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        label(panel,"MireuTV   •   Setup",14,MINT,true,0);
+        label(panel,heading,23,WHITE,true,6);
+        label(panel,body,15,SOFT,false,10);
+        Button proceed=button(panel,action,LILAC,BG,16);
+        Button later=button(panel,"Later",0xff293145,WHITE,6);
+        card.setOnCancelListener(d->setupLater=true);
+        later.setOnClickListener(v->{setupLater=true;card.dismiss();});
+        proceed.setOnClickListener(v->{
+            if(next!=nextStep()){card.dismiss();advanceSetup();return;}
+            switch(next){
+                case PLAYBACK: shieldSetup();break;
+                case USAGE: openUsage();break;
+                case NOTIFICATIONS:
+                    card.dismiss();waitingForPermission=true;
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},POST_REQUEST);
+                    break;
+                case DISCORD:
+                    offeredLink=true;card.dismiss();login.performClick();break;
+            }
+        });
+        card.setView(scroll);card.show();
+        card.getWindow().setLayout(Math.min(dp(560),(int)(getResources().getDisplayMetrics().widthPixels*.94f)),ViewGroup.LayoutParams.WRAP_CONTENT);
+        proceed.requestFocus();scroll.post(()->scroll.scrollTo(0,0));
+    }
     private boolean setupRunning;
     private static final String ACCESS_COMMAND="adb shell cmd notification allow_listener app.presence.tv/app.presence.Listener";
     private boolean playbackGranted(){
@@ -687,12 +880,12 @@ public class Main extends Activity {
     }
     private void manualAccess(String reason){
         dialogBuilder().setTitle("Playback setup")
-            .setMessage(reason+"\n\n"+ACCESS_COMMAND)
+            .setMessage(reason+"\n\n"+ACCESS_COMMAND+"\n\nTurn Network debugging off when finished.")
             .setPositiveButton("Check again",(d,w)->reconnectPlayback()).setNegativeButton("Close",null).show();
     }
     private AlertDialog setupProgress;
     private void startShieldGrant(){
-        if(setupRunning || playbackGranted()){reconnectPlayback();return;}
+        if(setupRunning || playbackGranted() || Listener.active!=null){reconnectPlayback();return;}
         setupRunning=true;
         setupProgress=dialogBuilder().setTitle("Enabling playback access")
             .setMessage("Connecting to this TV…").setCancelable(false).show();
@@ -713,7 +906,7 @@ public class Main extends Activity {
                 if(playbackGranted()){
                     reconnectPlayback();
                     dialogBuilder().setTitle("Playback access granted")
-                        .setMessage("Turn off Network debugging. Choose Share on Discord when playback is ready.")
+                        .setMessage("Turn off Network debugging. Press Done to continue setup.")
                         .setPositiveButton("Done",null).show();
                 }else manualAccess(failure);
             });
@@ -725,7 +918,7 @@ public class Main extends Activity {
         if(Bridge.available)section(l,"DISCORD");
         LinearLayout c=card(l,10);
         identity=label(c,"",16,WHITE,true,0);identity.setTextIsSelectable(false);
-        label(c,"Choose Link to open Discord authorization. Approve access and verify the linked account before sharing.",14,SOFT,false,10);
+        label(c,"Scan with your phone, enter a code at discord.com/activate, or use Discord on this TV.",14,SOFT,false,10);
         login=button(c,"Link Discord",LILAC,BG,14);
         forget=button(c,"Disconnect and forget account",0xff382333,ROSE,14);
         if(!Bridge.available){c.setVisibility(View.GONE);label(l,"Discord is unavailable in this preview.",15,SOFT,false,8);}
@@ -739,7 +932,9 @@ public class Main extends Activity {
         boolean live=Listener.enabled,playing=!Listener.title.isEmpty();
         linked=!Bridge.account.isEmpty();connected=Listener.active!=null;
         String username=Bridge.account.split(" \\(",2)[0];
-        boolean ready=connected && linked;
+        SetupStep pending=Bridge.available?nextStep():SetupStep.DISCORD;
+        boolean permissions=pending==SetupStep.DISCORD;
+        boolean ready=connected && linked && permissions;
         String flag=live?(linked && connected?"Sharing":"Retrying"):"Private";
         if(!Bridge.available)flag="Local";
         if(!("●  "+flag).contentEquals(badge.getText())){
@@ -764,6 +959,7 @@ public class Main extends Activity {
         String message=Listener.result;
         if(live && !linked && Bridge.busy)message="Reconnecting to Discord…";
         else if(!live && !connected)message="Android grants broad notification access. This app checks only your selected apps and ignores notification text.";
+        else if(!live && !permissions)message=pending==SetupStep.USAGE?"Allow usage access to show browsing while sharing.":"Finish setup to link Discord.";
         else if(!live && !linked && !Bridge.busy && message.startsWith("Private"))message="Select Link to authorize your Discord account.";
         else if(!live && ready && (message.startsWith("Private") || message.startsWith("Connected")))
             message="Share playback, episode details and a FindIt link. Titles are sent to artwork providers.";
@@ -772,12 +968,13 @@ public class Main extends Activity {
             state.setText("Nuvio • Household Mode");
             sub.setText("Waiting for matching playback from the tracking addon.");
             message=Tracking.status()+" • Playback only";
-        }else if(live && !playing && browse!=null && browse.isChecked() && !Browsing.granted(this))
+        }else if(live && !playing && !Browsing.granted(this))
             message+="\nBrowsing needs usage access in Settings.";
         result.setText(message);
         step.setVisibility(!live && !ready && (!connected || Bridge.available)?View.VISIBLE:View.GONE);
         step.setText(!connected?"Set up playback access":Bridge.busy?"Cancel connection":Bridge.saved?"Reconnect Discord":"Link Discord");
-        step.setEnabled(!connected || Bridge.ready);
+        step.setEnabled(!permissions || !sdkStarted || Bridge.ready);
+        if(connected && !permissions)step.setText(pending==SetupStep.USAGE?"Enable usage access":"Continue setup");
         house.setNextFocusDownId(step.getVisibility()==View.VISIBLE?step.getId():toggle.getId());
         toggle.setVisibility(Bridge.available && (live || ready)?View.VISIBLE:View.GONE);
         toggle.setEnabled(live || (ready && !waitingForPermission));
@@ -796,11 +993,20 @@ public class Main extends Activity {
         forget.setVisibility(Bridge.saved || linked?View.VISIBLE:View.GONE);
         login.setVisibility(linked?View.GONE:View.VISIBLE);
         login.setText(Bridge.busy?"Cancel":Bridge.saved?"Reconnect":"Link Discord");
-        login.setEnabled(Bridge.ready);
+        login.setEnabled(!permissions || !sdkStarted || Bridge.ready);
+        if(!permissions || !sdkStarted)login.setText("Continue setup");
         updateProfiles();
 
     }
-    final Runnable refresh=new Runnable(){public void run(){render();h.postDelayed(this,750);}};
+    final Runnable refresh=new Runnable(){public void run(){
+        render();advanceSetup();
+        if(resumed && pin==null && !updatesActive && (!Bridge.available || setupLater || offeredLink)
+                && (linkDialog==null || !linkDialog.isShowing())){
+            updatesActive=true;
+            updates.resume();
+        }
+        h.postDelayed(this,750);
+    }};
     private final BroadcastReceiver sleepLock=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
             if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction()) && !isFinishing() && !isDestroyed() && pins.enabled())
@@ -812,6 +1018,68 @@ public class Main extends Activity {
     private boolean built;
     private Button lockSetting,changePin;
     private final java.util.Set<AlertDialog> dialogs=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<AlertDialog,Boolean>());
+    private AlertDialog linkDialog;
+    private void linkDiscord(){
+        if(linkDialog!=null)return;
+        AlertDialog dialog=linkDialog=dialogBuilder().create();
+        LinearLayout panel=box(false);pad(panel,20,14);panel.setBackgroundColor(PANEL);
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        label(panel,"Link Discord",21,WHITE,true,0);
+        LinearLayout row=box(true);add(panel,row,10);
+        ImageView qr=new ImageView(this);put(row,qr,148,148,0,0);
+        qr.setContentDescription("Scan to approve this TV in Discord");
+        gap(row,18);
+        LinearLayout info=box(false);put(row,info,0,-2,1,0);
+        label(info,"Scan with your phone camera",17,WHITE,true,0);
+        label(info,"Or go to discord.com/activate and enter",14,SOFT,false,5);
+        TextView value=label(info,"",24,MINT,true,6);
+        label(info,"Approve this TV in Discord. Keep the code private.",13,SOFT,false,5);
+        Button retry=button(panel,"Get a new code",LILAC,BG,8);
+        Button tv=button(panel,"Open Discord on this TV",0xff293145,WHITE,6);
+        Button cancel=button(panel,"Cancel",0xff293145,WHITE,6);
+        Runnable update=new Runnable(){
+            String shown=null;
+            public void run(){
+                if(linkDialog!=dialog || !dialog.isShowing())return;
+                if(!Bridge.pairing && (Bridge.busy || !Bridge.account.isEmpty())){
+                    dialog.dismiss();return;
+                }
+                String user=Bridge.code;
+                if(!user.equals(shown)){
+                    shown=user;
+                    qr.setImageDrawable(null);
+                    if(!user.isEmpty()){
+                        try{qr.setImageBitmap(PhoneCopy.qr("https://discord.com/activate?user_code="+user));}
+                        catch(Exception ignored){qr.setContentDescription("Use the code instead");}
+                    }
+                }
+                value.setTextSize(user.isEmpty()?15:24);
+                value.setText(user.isEmpty()?Listener.result:user);
+                retry.setVisibility(Bridge.pairing?View.GONE:View.VISIBLE);
+                if(Bridge.pairing)h.postDelayed(this,250);
+                else retry.requestFocus();
+            }
+        };
+        dialog.setOnDismissListener(d->{
+            h.removeCallbacks(update);
+            if(linkDialog==dialog){
+                linkDialog=null;
+                if(Bridge.pairing){Bridge.close();Listener.result="Link cancelled";}
+            }
+        });
+        retry.setOnClickListener(v->{Bridge.phone();update.run();cancel.requestFocus();});
+        tv.setOnClickListener(v->{
+            if(Bridge.pairing)Bridge.close();
+            dialog.dismiss();
+            Bridge.connect();
+        });
+        cancel.setOnClickListener(v->dialog.dismiss());
+        dialog.setView(scroll);dialog.show();
+        Window win=dialog.getWindow();
+        win.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        win.setLayout(Math.min(dp(660),(int)(getResources().getDisplayMetrics().widthPixels*.94f)),ViewGroup.LayoutParams.WRAP_CONTENT);
+        Bridge.phone();update.run();tv.requestFocus();
+    }
     AlertDialog.Builder dialogBuilder(){
         return new AlertDialog.Builder(this){
             @Override public AlertDialog create(){
@@ -827,8 +1095,10 @@ public class Main extends Activity {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void showPin(int purpose){
+        hideHouseTip();
         secure(true);
         if(pin!=null)pin.destroy();
+        updatesActive=false;
         if(updates!=null)updates.pause();
         h.removeCallbacks(refresh);
         endCopy();
@@ -904,7 +1174,7 @@ public class Main extends Activity {
         built=true;
 
         NuvioProfiles.discardDirectory(this);
-        getSharedPreferences("browsing",MODE_PRIVATE).edit().remove("afk").apply();
+        getSharedPreferences("browsing",MODE_PRIVATE).edit().remove("afk").remove("enabled").apply();
         Listener.selectPlayer(getPreferences(MODE_PRIVATE).getInt("playerMode",getPreferences(MODE_PRIVATE).getBoolean("stremio",false)?1:0));
         BG=getPreferences(MODE_PRIVATE).getBoolean("oled",false)?Color.BLACK:0xff0a0e19;
         activityApp=Policy.mode==Policy.AUTO?(b==null?lastManual():b.getInt("activityApp",lastManual())):Policy.mode;
@@ -913,39 +1183,23 @@ public class Main extends Activity {
         settings.setOnClickListener(v->shieldSetup());
         if(Bridge.available){
             login.setOnClickListener(v->{
+                if(nextStep()!=SetupStep.DISCORD || !sdkStarted){continueSetup();return;}
                 if(Bridge.busy) Bridge.close();
-                else Bridge.connect();
+                else if(Bridge.saved)Bridge.connect(); else linkDiscord();
             });
             forget.setOnClickListener(v->dialogBuilder()
                 .setTitle("Forget Discord account?")
                 .setMessage("Stops sharing and removes the saved sign-in from this TV.")
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Forget",(dialog,which)->Bridge.disconnect()).show());
-            Bridge.init(this);
             notificationSettings.setOnClickListener(v->{
                 try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
                 catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_SETTINGS));}
             });
-            if(b!=null && b.containsKey("pendingAccount")){
-                pendingAccount=b.getString("pendingAccount","");
-                waitingForPermission=b.getBoolean("waiting");
-                startWhenResumed=!waitingForPermission;
-            }
             toggle.setOnClickListener(v->{
                 if(Listener.enabled){Listener.stopSharing();render();return;}
-                if(Listener.active==null){Listener.result="Enable notification access first";return;}
-                if(Bridge.account.isEmpty()) return;
-                if(waitingForPermission || startWhenResumed) return;
-                pendingAccount=Bridge.account;
-                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0
-                    && !getPreferences(MODE_PRIVATE).getBoolean("asked",false)){
-                    waitingForPermission=true;
-                    toggle.setEnabled(false);
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},POST_REQUEST);
-                    return;
-                }
-                startWhenResumed=true;
+                if(nextStep()!=SetupStep.DISCORD || !sdkStarted){continueSetup();return;}
                 startIfReady();
             });
         }
@@ -985,34 +1239,19 @@ public class Main extends Activity {
         super.onSaveInstanceState(out);
         if(pin!=null || pins.enabled())return;
         out.putInt("page",page);out.putInt("category",category);out.putInt("activityApp",activityApp);
-        if(waitingForPermission || startWhenResumed){
-            out.putString("pendingAccount",pendingAccount);
-            out.putBoolean("waiting",waitingForPermission);
-        }
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(code,permissions,grants);
-        if(code!=POST_REQUEST || !waitingForPermission) return;
+        if(code!=POST_REQUEST)return;
         waitingForPermission=false;
-        if(grants.length==0){
-            pendingAccount="";
-            Listener.result="Notification prompt cancelled • tap Share to try again";
-            return;
-        }
-        getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply();
-        startWhenResumed=true;
-        startIfReady();
+        if(grants.length>0)getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply();
+        else setupLater=true;
+        updateNotice();
+        advanceSetup();
     }
     private void startIfReady(){
-        if(pin!=null || !resumed || !startWhenResumed || isFinishing()) return;
-        startWhenResumed=false;
-        String requested=pendingAccount;
-        pendingAccount="";
-        if(Listener.enabled) return;
-        if(Listener.active==null || requested.isEmpty() || !requested.equals(Bridge.account)){
-            Listener.result="Check playback access and Discord account, then tap Share again";
-            return;
-        }
+        if(pin!=null || !resumed || isFinishing() || Listener.enabled || Bridge.account.isEmpty()
+                || nextStep()!=SetupStep.DISCORD)return;
         if(!Sharing.begin(this)) return;
         Listener.enabled=true;
         Tracking.sync(this);
@@ -1022,7 +1261,7 @@ public class Main extends Activity {
     }
     private void resumeDashboard(){
         if(!resumed || pin!=null || !built)return;
-        updates.resume();startIfReady();updateNotice();browseSettings();h.removeCallbacks(refresh);refresh.run();
+        updateNotice();browseSettings();h.removeCallbacks(refresh);refresh.run();
     }
     protected void onResume(){
         super.onResume();resumed=true;
@@ -1031,6 +1270,8 @@ public class Main extends Activity {
     }
     protected void onPause(){
         resumed=false;
+        hideHouseTip();
+        updatesActive=false;
         if(updates!=null)updates.pause();
         h.removeCallbacks(refresh);
         if(!isFinishing())protect();

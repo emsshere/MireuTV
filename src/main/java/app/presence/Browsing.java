@@ -11,8 +11,6 @@ final class Browsing {
     static final String ICON="https://play-lh.googleusercontent.com/hae5SIdkvlE-BRF3M3x0vHhKYuGY8wKjeVv575hYYu9rECVehlLCc7E0gqVvqmlgTUCW-eTXBFFlgyOinz2H-2w";
     static final String[] LINES={"Finding something to watch","Exploring movies and series","Choosing the next episode","Just browsing"};
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("browsing",Context.MODE_PRIVATE);}
-    static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false);}
-    static void enable(Context c,boolean value){prefs(c).edit().putBoolean("enabled",value).apply();}
     static int line(Context c){return Math.max(0,Math.min(LINES.length-1,prefs(c).getInt("line",0)));}
     static void choose(Context c,int index){prefs(c).edit().putInt("line",index).apply();}
     @SuppressWarnings("deprecation")
@@ -34,7 +32,7 @@ final class Browsing {
         front=Policy.UNKNOWN;generation++;pending=false;through=lastPoll=0;lastEvent=-1;state.reset();
     }
     boolean poll(Context context){
-        if(!enabled(context) || !granted(context)
+        if(!granted(context)
             || !context.getSystemService(PowerManager.class).isInteractive()
             || context.getSystemService(KeyguardManager.class).isKeyguardLocked()){
             reset();return false;

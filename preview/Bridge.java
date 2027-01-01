@@ -8,7 +8,7 @@ class Bridge {
     static void cancelRetry(){}
     static void resumeConnection(){}
     static String account="";
-    static void connect(){}
+    static String code=""; static boolean pairing; static void phone(){} static void connect(){}
     static void disconnect(){} 
     static void init(android.app.Activity activity){}
     static void clear(){}

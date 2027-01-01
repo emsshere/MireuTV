@@ -8,6 +8,7 @@ final class Bridge {
     private static final Handler handler=new Handler(Looper.getMainLooper());
     static boolean ready,busy,saved;
     private static SessionStore store;
+    private static android.content.Context appContext;
     private static boolean running,storageError;
     private static int retries;
     private static native void restore(long app,long expected,byte[] token);
@@ -86,6 +87,7 @@ final class Bridge {
                     return;
                 }
             }else if(busy){
+                Tracking.bind(appContext,savedId());
                 account=who;busy=false;retries=0;
                 android.util.Log.i("MireuRecovery","Account verified, sharing="+Listener.enabled);
                 Listener.wake();
@@ -121,6 +123,7 @@ final class Bridge {
             System.loadLibrary("discord_partner_sdk");
             System.loadLibrary("presence");
             DiscordSocialSdkInit.setEngineActivity(activity);
+            appContext=activity.getApplicationContext();
             ready=true;
             if(!running){
                 running=true;
@@ -155,6 +158,44 @@ final class Bridge {
         finally{java.util.Arrays.fill(grant.token,(byte)0);}
         handler.post(callbacks);
     }
+    static String code="";
+    static boolean pairing;
+    private static PhoneLink pending;
+    private static native void acceptPhone(long app,byte[] access,byte[] refresh);
+    private static void cancelPhone(){
+        if(pending!=null)pending.cancelLink();
+        pending=null; code=""; pairing=false;
+    }
+    static void phone(){
+        if(!ready || saved || busy || !account.isEmpty())return;
+        running=busy=pairing=true;
+        retries=0;
+        Listener.result="Requesting a Discord code…";
+        pending=new PhoneLink(handler,new PhoneLink.Events(){
+            public void show(String user){
+                code=user;
+                Listener.result="Waiting for Discord approval…";
+            }
+            public void authorized(byte[] access,byte[] refresh){
+                cancelPhone();
+                Listener.result="Connecting to Discord…";
+                deadline=SystemClock.elapsedRealtime()+45000;
+                try{
+                    acceptPhone(Listener.id,access,refresh);
+                    handler.post(callbacks);
+                }catch(RuntimeException | LinkageError e){
+                    close();
+                    Listener.result="Could not connect. Try Discord on TV.";
+                }
+            }
+            public void ended(String message,boolean fallback){
+                cancelPhone();
+                busy=false;
+                Listener.result=fallback?"Phone link unavailable. Try Discord on TV.":message;
+            }
+        });
+        pending.start();
+    }
     static void connect(){
         if(!ready || busy || !account.isEmpty()) return;
         running=true;
@@ -167,6 +208,7 @@ final class Bridge {
         handler.post(callbacks);
     }
     static void close(){
+        cancelPhone();
         Listener.stopSharing();
         handler.removeCallbacks(callbacks);
         cancelRetry();

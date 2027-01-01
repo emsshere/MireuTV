@@ -70,6 +70,7 @@ final class AddonServer implements Closeable {
             try(ServerSocket s=bindLocal(address,true)){
                 if(closed)return;
                 bound=address;
+                if(!ready)status="Listening • waiting for Nuvio";
                 while(!closed){
                     try(Socket client=s.accept()){
                         InetAddress peer=client.getInetAddress();
@@ -87,6 +88,8 @@ final class AddonServer implements Closeable {
     private volatile boolean closed;
     volatile String status="Starting receiver…";
     volatile boolean ready,failed;
+    // A LAN endpoint can serve the TV even if a different local app owns the loopback port.
+    boolean usable(){return !closed && (ready || bound!=null);}
     boolean setupOnly(){return sink==null;}
     AddonServer(String key,Sink sink){this(key,sink,null);}
     AddonServer(String key,Sink sink,Counts counts){
@@ -134,10 +137,10 @@ final class AddonServer implements Closeable {
                 }catch(IOException|RuntimeException ignored){ /* Invalid or interrupted request. */ }
             }
         }catch(IOException|RuntimeException failure){
-            if(!closed)status="Receiver unavailable • stop the Termux probe and retry";
+            if(!closed && bound==null)status="Receiver unavailable • retry setup";
         }finally{
             ready=false;
-            if(!closed){failed=true;if(!setupOnly())sink.received(this,null);}
+            if(!closed){failed=true;if(!setupOnly() && bound==null)sink.received(this,null);}
         }
     }
     public void close(){

@@ -8,6 +8,7 @@ final class NuvioProfiles {
         return context.getSharedPreferences("nuvioSharing",Context.MODE_PRIVATE);
     }
     static int slot(Context context){
+        // Only a missing preference defaults to sharing all profiles.
         return prefs(context).getInt("slot",ProfileGate.ALL);
     }
     static void discardDirectory(Context context){

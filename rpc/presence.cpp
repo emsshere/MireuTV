@@ -92,6 +92,19 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_app_presence_Bridge_rotated(JNIEnv*
     }
     return out;
 }
+extern "C" JNIEXPORT void JNICALL Java_app_presence_Bridge_acceptPhone(
+    JNIEnv* env,jclass,jlong app,jbyteArray access,jbyteArray next){
+    prepare(app);
+    auto ticket=session;
+    refresh=bytes(env,next);
+    dirty=true;
+    client->UpdateToken(discordpp::AuthorizationTokenType::Bearer,bytes(env,access),[ticket](Result update){
+        if(ticket!=session || failed) return;
+        if(!update.Successful()){failed=true;return;}
+        connecting=true;
+        client->Connect();
+    });
+}
 extern "C" JNIEXPORT void JNICALL Java_app_presence_Bridge_login(JNIEnv*,jclass,jlong app){
     prepare(app);
     auto ticket=session;

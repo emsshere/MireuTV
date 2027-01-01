@@ -7,7 +7,6 @@ import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
 import java.net.InetAddress;
-import java.util.UUID;
 import java.util.concurrent.*;
 import javax.jmdns.JmDNS;
 
@@ -36,13 +35,7 @@ final class LocalName implements AutoCloseable {
         manager=app.getSystemService(ConnectivityManager.class);
         receiver=server;
         changed=onChange;
-        SharedPreferences p=app.getSharedPreferences("addonReceiver",Context.MODE_PRIVATE);
-        String id=p.getString("localName","");
-        if(!id.matches("mireutv-[a-f0-9]{16}")){
-            id="mireutv-"+UUID.randomUUID().toString().replace("-","").substring(0,16);
-            p.edit().putString("localName",id).apply();
-        }
-        label=id;
+        label=Tracking.label(app);
     }
     private InetAddress current(){
         try{return PhoneCopy.address(app);}catch(Exception unavailable){return null;}
