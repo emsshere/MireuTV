@@ -23,6 +23,11 @@
   <a href="https://discord.gg/YN63Vszd6J">Join our Discord</a>
 </p>
 
+<p align="center">
+  <img src="docs/showcase/downloader-code.svg" width="18" height="18" alt="" align="absmiddle">
+  Open <strong>Downloader</strong> on your TV and enter <strong><code>8539913</code></strong> to download MireuTV.
+</p>
+
 ## MireuTV 0.7.10-tv.1 • Build 51
 
 **Still in beta** — Household Mode and automatic TV name detection are still being tested. Bugs may occur, especially when switching apps or profiles.
@@ -92,7 +97,7 @@ Choose a player with your remote. MireuTV follows that app’s built-in player w
 ## Set up on SHIELD
 
 1. **Prepare the TV.** Enable Developer options and turn on **Network debugging**. Sideload [This Discord](https://www.apkmirror.com/apk/discord/discord-chat-for-gamers/) through [termux](https://play.google.com/store/apps/details?id=com.termux) and sign in on the TV. A keyboard or the [SHIELD remote app](https://www.apkmirror.com/apk/nvidia/nvidia-shield-tv-2/) can help. [Guide to sideload apkm onto your shield](https://github.com/emsshere/MireuTV/blob/main/docs/SideloadHelp)
-2. **Install MireuTV.apk** from the [release you want to use](https://github.com/emsshere/MireuTV/releases). Open MireuTV and choose Nuvio or Stremio.
+2. **Install MireuTV.apk** using code `8539913` in **Downloader** or download the APK from [GitHub Releases](https://github.com/emsshere/MireuTV/releases). Open MireuTV and choose Nuvio or Stremio.
 3. **Enable playback access.** Approve the local debugging request once. When Account shows **Playback ready**, turn Network debugging off.
 4. **Link Discord.** Approve the connection and check the account. On a shared TV, set up Household Mode before selecting **Share on Discord**. Start a movie or episode in the selected app’s internal player. External players are ignored.
 
