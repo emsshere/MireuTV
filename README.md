@@ -25,7 +25,7 @@
 
 <p align="center">
   <img src="docs/showcase/downloader-code.svg" width="18" height="18" alt="" align="absmiddle">
-  Open <strong>Downloader</strong> on your TV and enter <strong><code>8539913</code></strong> to download MireuTV.
+  Open <strong>Downloader</strong> on your TV and enter <strong><code>7878441</code></strong> to download MireuTV.
 </p>
 
 ## MireuTV 0.7.11-tv.1 • Build 58
